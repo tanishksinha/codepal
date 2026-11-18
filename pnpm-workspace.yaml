@@ -1,0 +1,7 @@
+allowBuilds:
+  "@playwright/test": true
+  esbuild: true
+  msw: true
+  sharp: true
+  supabase: true
+  unrs-resolver: true
