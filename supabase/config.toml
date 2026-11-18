@@ -22,10 +22,6 @@ schema_paths = []
 [studio]
 enabled = false
 
-[inbucket]
-enabled = true
-port = 54324
-
 [storage]
 enabled = false
 
