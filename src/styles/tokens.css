@@ -1,0 +1,84 @@
+/*
+ * Design tokens (docs/SPEC.md section 9). The only file allowed to contain raw colors.
+ * Components reference these through Tailwind utilities defined in src/app/globals.css.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg: #1a1b26;
+  --surface: #1f2335;
+  --surface-2: #24283b;
+  --border: #2f334d;
+  --border-strong: #3b4261;
+
+  /* Text. --text-muted lightened from #7982a9 for 4.5:1 on every surface (DECISIONS.md D-004). */
+  --text: #c0caf5;
+  --text-muted: #8a93bf;
+  --text-faint: #565f89; /* decorative only, never for meaningful text */
+
+  /* Accents */
+  --accent: #7aa2f7;
+  --accent-2: #bb9af7;
+  --success: #9ece6a;
+  --warning: #e0af68;
+  --danger: #f7768e;
+  --info: #7dcfff;
+  --orange: #ff9e64;
+
+  /* Foreground on filled accent surfaces */
+  --on-accent: var(--bg);
+
+  /* Focus */
+  --focus-ring: var(--accent);
+
+  /* Heatmap ramp: --surface-2, then --success at 25/45/70/100% over --surface */
+  --heat-0: var(--surface-2);
+  --heat-1: color-mix(in srgb, var(--success) 25%, var(--surface));
+  --heat-2: color-mix(in srgb, var(--success) 45%, var(--surface));
+  --heat-3: color-mix(in srgb, var(--success) 70%, var(--surface));
+  --heat-4: var(--success);
+
+  /* Codeforces ranks mapped onto the palette. Always render the rank name as text too. */
+  --rank-newbie: var(--text-muted);
+  --rank-pupil: var(--success);
+  --rank-specialist: var(--info);
+  --rank-expert: var(--accent);
+  --rank-candidate-master: var(--accent-2);
+  --rank-master: var(--orange);
+  --rank-grandmaster: var(--danger);
+
+  /* Shape */
+  --radius: 6px;
+  --radius-card: 10px;
+
+  /* Layout */
+  --rail-collapsed: 56px;
+  --rail-expanded: 200px;
+  --topbar-height: 48px;
+  --tabbar-height: 56px;
+  --right-rail: 360px;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 150ms;
+  --duration-slow: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --text: #d5dcfb;
+    --text-muted: #b4bbe0;
+    --border: #565f89;
+    --border-strong: #8a93bf;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
