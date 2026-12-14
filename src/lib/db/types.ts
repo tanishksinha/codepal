@@ -1,4 +1,4 @@
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+﻿export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   public: {
@@ -111,6 +111,101 @@ export type Database = {
         };
         Relationships: [];
       };
+      cses_problems: {
+        Row: {
+          category: string;
+          created_at: string;
+          sort_order: number;
+          task_id: number;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          category: string;
+          created_at?: string;
+          sort_order: number;
+          task_id: number;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          sort_order?: number;
+          task_id?: number;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      cses_progress: {
+        Row: {
+          created_at: string;
+          done_at: string;
+          task_id: number;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          done_at?: string;
+          task_id: number;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          done_at?: string;
+          task_id?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cses_progress_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "cses_problems";
+            referencedColumns: ["task_id"];
+          },
+        ];
+      };
+      daily_trio: {
+        Row: {
+          completed_at: string | null;
+          created_at: string;
+          day: string;
+          problem_ref: NonNullable<Json>;
+          slot: string;
+          swapped: boolean;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          created_at?: string;
+          day: string;
+          problem_ref: NonNullable<Json>;
+          slot: string;
+          swapped?: boolean;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          created_at?: string;
+          day?: string;
+          problem_ref?: NonNullable<Json>;
+          slot?: string;
+          swapped?: boolean;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       ics_tokens: {
         Row: {
           created_at: string;
@@ -151,6 +246,7 @@ export type Database = {
           include_virtual: boolean;
           last_active_at: string | null;
           onboarding_done: boolean;
+          show_trio_tags: boolean;
           timezone: string;
           updated_at: string;
           upsolve_history_days: number;
@@ -172,6 +268,7 @@ export type Database = {
           include_virtual?: boolean;
           last_active_at?: string | null;
           onboarding_done?: boolean;
+          show_trio_tags?: boolean;
           timezone?: string;
           updated_at?: string;
           upsolve_history_days?: number;
@@ -192,6 +289,7 @@ export type Database = {
           include_virtual?: boolean;
           last_active_at?: string | null;
           onboarding_done?: boolean;
+          show_trio_tags?: boolean;
           timezone?: string;
           updated_at?: string;
           upsolve_history_days?: number;
