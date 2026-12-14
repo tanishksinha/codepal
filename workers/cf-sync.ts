@@ -1,0 +1,47 @@
+import "server-only";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { runCodeforcesSyncSlice, syncSharedContests, syncSharedProblems } from "@/lib/sync/runner";
+
+export interface CfSyncCronReport {
+  contestsSynced: number;
+  problemsSynced: number;
+  usersProcessed: number;
+  errors: number;
+}
+
+const ACTIVE_WINDOW_DAYS = 14;
+const MAX_USERS_PER_RUN = 15;
+
+/**
+ * Scheduled backstop worker (SPEC section 6).
+ * Refreshes shared caches and advances/refreshes Codeforces sync for users active in the last 14 days.
+ */
+export async function runCfSyncCron(): Promise<CfSyncCronReport> {
+  const contestsSynced = await syncSharedContests(false);
+  const problemsSynced = await syncSharedProblems(false);
+
+  const admin = createSupabaseAdminClient();
+  const activeCutoff = new Date(Date.now() - ACTIVE_WINDOW_DAYS * 86_400_000).toISOString();
+
+  const { data: activeUsers } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("onboarding_done", true)
+    .not("cf_handle", "is", null)
+    .gte("last_active_at", activeCutoff)
+    .order("last_active_at", { ascending: false })
+    .limit(MAX_USERS_PER_RUN);
+
+  let usersProcessed = 0;
+  let errors = 0;
+
+  for (const user of activeUsers ?? []) {
+    const res = await runCodeforcesSyncSlice(user.id, { budgetMs: 15_000 });
+    usersProcessed += 1;
+    if (res.outcome === "error") {
+      errors += 1;
+    }
+  }
+
+  return { contestsSynced, problemsSynced, usersProcessed, errors };
+}
