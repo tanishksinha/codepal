@@ -82,3 +82,32 @@ This log records engineering and product decisions made where the spec left room
 
 - **Context:** Section 15 asks for Playwright flows against mocked external APIs while verifying RLS, sync resumability, idempotency, auto-solve, and the 2-second Codeforces limiter.
 - **Decision:** Keep unit tests on MSW (`tests/unit/integrations/codeforces.test.ts`) and Phase 0 smoke tests on `tests/e2e/mock-backend.mjs`. Run Phase 1 E2E (`playwright.cf.config.ts`) against local Docker Supabase (real Postgres + real RLS) + local Redis + a local fixture Codeforces HTTP server (`tests/e2e/cf-fixture-server.mjs`) that records outbound API timestamps and supports toggling outage/new-solve states. Keep local-stack keys in `.env.local.test` (gitignored) so `.env.local` remains untouched for the hosted project.
+
+---
+
+## D-015: Curated CSES Core Seed Verification & Sync Strategy (Phase 2)
+
+- **Context:** Section 7 & 8.3 require seeding `cses_problems` from a hand-checked JSON file of ~60 core CSES tasks in learning order without scraping `cses.fi`.
+- **Verification method (checked 2026-12-14):** Curated 60 core tasks in progressive learning order across Introductory Problems (10), Sorting and Searching (10), Dynamic Programming (11), Graph Algorithms (11), Range Queries (7), Tree Algorithms (6), and Mathematics (5) in `supabase/seed/cses_problems.json`. Every `task_id`, exact title, and `https://cses.fi/problemset/task/<task_id>` URL was checked against the public CSES Problem Set via web search on `2026-12-14` (notably catching that task `1638` is titled `Grid Paths I` and confirming `1675` is `Road Reparation`). No scraper exists in the repo.
+- **Decision:** Store the canonical list in `supabase/seed/cses_problems.json`, include the identical idempotent `INSERT ... ON CONFLICT (task_id) DO UPDATE` in `supabase/migrations/20261215000000_daily_trio.sql` so both local `pnpm db:reset` and hosted `supabase db push` populate `cses_problems` automatically, provide `pnpm db:seed` (`scripts/seed-cses.ts`) for re-seeding from JSON, and enforce exact JSON-to-SQL parity in `tests/unit/trio/cses-seed.test.ts`.
+
+## D-016: Command Palette Scope & Deferred Phase Actions (Phase 2)
+
+- **Context:** Section 8.6 lists Command Palette actions and search sources spanning later phases (`Add hackathon by link`, `Log activity`, `Toggle exam mode`, `Export my data`, hackathon card search), while `AGENTS.md` forbids stubbing later phases.
+- **Decision:** Populate Navigate with all six existing routes (`Today`, `Contests`, `Upsolve`, `Hackathons`, `Activity`, `Settings`) plus aliases (`cf`, `upsolve`, `hk`) and `g` chords; populate Actions with every live Phase 1/2 action (`Sync now`, `Download next contest (.ics)` via `ics`, `Rotate calendar token`, `Toggle Daily Trio tags`, `Keyboard shortcuts`, and focused-row upsolve verbs like `snooze`/`solve`/`dismiss`/`open`); populate Search with upsolve items, upcoming contests, and today's Daily Trio. Omit Phase 3–5 actions until their phases ship so the palette has zero stubs.
+
+## D-017: Server-Only Writes on `daily_trio` & CSES Category Spoiler Hiding (Phase 2)
+
+- **Context:** Swap must work at most once per slot per day (`swapped = true`), and `show_trio_tags` defaults to `false` so tags do not spoil the problem approach.
+- **Decision:**
+  1. Grant only `SELECT` (own rows) on `public.daily_trio` to `authenticated` (with `ENABLE + FORCE RLS`), keeping creation, swap-once (`update ... where swapped = false and completed_at is null`), CSES completion, and sync auto-completion strictly server-side (`src/lib/db/trio.ts`, `src/app/actions/trio.ts`, `src/lib/sync/runner.ts`). Grant `SELECT, INSERT, DELETE` (own rows) on `public.cses_progress` and use `ON CONFLICT DO NOTHING` (`ignoreDuplicates: true`) for idempotent tick-off without granting `UPDATE`.
+  2. Treat CSES categories (e.g., `"Dynamic Programming"`, `"Graph Algorithms"`) as spoiler tags controlled by `profiles.show_trio_tags` alongside Codeforces tags, revealing both when toggled on.
+  3. On CSES swap, advance to the next undone task in `sort_order` after the current task; on CF tag exhaustion, apply a deterministic three-tier fallback (strict zero overlap with yesterday's tags → non-overlapping primary tag with minimum overlap → unconstrained band, expanding ±100 clamped at `>= 800` only if a rating band has zero eligible problems).
+
+## D-018: Lazy Loading Overlays & `/today` 200 KB Gzipped JS Budget (Phase 2)
+
+- **Context:** Section 14 caps `/today` at 200 KB gzipped JavaScript (fonts excluded) while requiring the Command Palette to open in under 100 ms.
+- **Decision:**
+  1. Lazy-load `CommandPalette` (`cmdk` + Radix `Dialog`) and `ShortcutHelpSheet` via `next/dynamic(..., { ssr: false })` inside `CommandProvider`, preloading their chunks and `/api/palette` data via `requestIdleCallback` after `window.load` (and on trigger hover/focus).
+  2. Extract TanStack Query keys into `src/lib/query-keys.ts` so `TodayDashboard` never imports `UpsolveQueue` (which pulls `motion/react` and `Popover`), use CSS transitions for `/today`'s 200 ms strike-through and collapse, and lazy-load `ToastViewportLayer` and `UserMenuDropdown` on demand.
+  3. Result verified in Playwright against production `next start`: `/today` initial load is **188.65 KB gzipped** (`129.06 KB` Next/React runtime + `59.59 KB` app chunks, under the 200 KB budget), lazy palette/shortcut chunks add **28.41 KB** on idle (`217.06 KB` total), and `Ctrl+K` opens in **~46 ms** (< 100 ms).

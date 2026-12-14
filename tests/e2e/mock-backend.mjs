@@ -119,6 +119,7 @@ const server = http.createServer((req, res) => {
       upsolve_visible_cap: 10,
       upsolve_history_days: 90,
       include_virtual: false,
+      show_trio_tags: false,
       onboarding_done: true,
       last_active_at: "2026-12-14T00:00:00.000Z",
       created_at: "2026-11-18T00:00:00.000Z",

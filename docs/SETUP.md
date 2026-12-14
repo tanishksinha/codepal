@@ -129,8 +129,9 @@ pnpm format:check       # Prettier check (no Docker required)
 pnpm test               # Unit & component tests (no Docker required)
 pnpm build              # Production Next.js build (no Docker required)
 pnpm test:e2e           # Phase 0 Playwright E2E + axe suite (no Docker required)
-pnpm test:e2e:cf        # Phase 1 Codeforces E2E + axe suite (requires local Supabase + Redis)
+pnpm test:e2e:cf        # Phase 1 & 2 Playwright E2E + axe suites (requires local Supabase + Redis)
 pnpm test:integration   # RLS & Redis Lua integration tests (requires Docker)
+pnpm db:seed            # Re-seed cses_problems from supabase/seed/cses_problems.json (requires SUPABASE_SECRET_KEY)
 CF_SMOKE=1 pnpm test:smoke  # Optional live Codeforces API smoke test (manual flag)
 ```
 
