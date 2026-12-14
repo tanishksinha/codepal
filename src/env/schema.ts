@@ -26,6 +26,12 @@ export function parseClientEnv(raw: Record<string, string | undefined>): ClientE
 export const ServerEnvSchema = z.object({
   UPSTASH_REDIS_REST_URL: z.url().transform((val) => val.replace(/\/+$/, "")),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
+  SUPABASE_SECRET_KEY: z.string().min(1).optional(),
+  CRON_SECRET: z.string().min(16).optional(),
+  CODEFORCES_API_BASE: z
+    .url()
+    .transform((val) => val.replace(/\/+$/, ""))
+    .optional(),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
@@ -34,6 +40,9 @@ export function parseServerEnv(raw: Record<string, string | undefined>): ServerE
   const parsed = ServerEnvSchema.safeParse({
     UPSTASH_REDIS_REST_URL: raw.UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN: raw.UPSTASH_REDIS_REST_TOKEN,
+    SUPABASE_SECRET_KEY: raw.SUPABASE_SECRET_KEY || undefined,
+    CRON_SECRET: raw.CRON_SECRET || undefined,
+    CODEFORCES_API_BASE: raw.CODEFORCES_API_BASE || undefined,
   });
 
   if (!parsed.success) {
