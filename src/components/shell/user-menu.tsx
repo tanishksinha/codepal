@@ -1,18 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { LogOut, Settings } from "lucide-react";
-import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
+
+const loadUserMenuDropdown = () => import("@/components/shell/user-menu-dropdown");
+
+const LazyUserMenuDropdown = dynamic(() => loadUserMenuDropdown().then((m) => m.UserMenuDropdown), {
+  ssr: false,
+});
 
 export interface UserMenuProps {
   displayName: string;
@@ -39,57 +35,72 @@ export function UserMenu({
   className,
 }: UserMenuProps) {
   const formRef = React.useRef<HTMLFormElement>(null);
+  const [activated, setActivated] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
+  const [imgFailed, setImgFailed] = React.useState(false);
+
   const initials = getInitials(displayName, email);
   const label = displayName.trim() || email.trim() || "Account";
+
+  const triggerButton = (
+    <button
+      type="button"
+      onMouseEnter={() => {
+        void loadUserMenuDropdown();
+      }}
+      onFocus={() => {
+        void loadUserMenuDropdown();
+      }}
+      onClick={() => {
+        if (!activated) {
+          setActivated(true);
+          setOpen(true);
+        }
+      }}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      className={cn(
+        "flex min-h-11 items-center gap-2.5 rounded-md border border-transparent p-1.5 text-left text-sm text-text transition-colors hover:border-border hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        expanded ? "w-full px-2" : "justify-center",
+      )}
+    >
+      <span className="sr-only">Account menu for {label} </span>
+      <span className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2 font-mono text-xs font-medium text-text">
+        {avatarUrl && !imgFailed ? (
+          // eslint-disable-next-line @next/next/no-img-element -- external OAuth avatar URLs vary by provider
+          <img
+            src={avatarUrl}
+            alt=""
+            onError={() => {
+              setImgFailed(true);
+            }}
+            className="aspect-square size-full object-cover"
+          />
+        ) : (
+          <span>{initials}</span>
+        )}
+      </span>
+      {expanded ? <span className="truncate font-mono text-xs text-text">{label}</span> : null}
+    </button>
+  );
 
   return (
     <div className={cn("flex items-center", className)}>
       <form ref={formRef} action="/auth/signout" method="POST" className="hidden" />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className={cn(
-              "flex min-h-11 items-center gap-2.5 rounded-md border border-transparent p-1.5 text-left text-sm text-text transition-colors hover:border-border hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-              expanded ? "w-full px-2" : "justify-center",
-            )}
-          >
-            <span className="sr-only">Account menu for {label} </span>
-            <Avatar>
-              {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
-              <AvatarFallback>{initials}</AvatarFallback>
-            </Avatar>
-            {expanded ? (
-              <span className="truncate font-mono text-xs text-text">{label}</span>
-            ) : null}
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" sideOffset={8}>
-          <DropdownMenuLabel className="max-w-52 truncate">
-            <div className="truncate font-medium text-text">{label}</div>
-            {email && email !== label ? (
-              <div className="truncate font-mono text-xs text-muted">{email}</div>
-            ) : null}
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/settings">
-              <Settings aria-hidden="true" />
-              <span>Settings</span>
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={(event) => {
-              event.preventDefault();
-              formRef.current?.requestSubmit();
-            }}
-          >
-            <LogOut aria-hidden="true" />
-            <span>Sign out</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {activated ? (
+        <LazyUserMenuDropdown
+          open={open}
+          onOpenChange={setOpen}
+          label={label}
+          email={email}
+          onSignOut={() => {
+            formRef.current?.requestSubmit();
+          }}
+          trigger={triggerButton}
+        />
+      ) : (
+        triggerButton
+      )}
     </div>
   );
 }

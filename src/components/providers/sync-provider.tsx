@@ -1,9 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { CommandProvider } from "@/components/providers/command-provider";
 import { AppToastProvider, useToast } from "@/components/ui/toast";
+import { PALETTE_QUERY_KEY } from "@/lib/query-keys";
 
 export interface ClientSyncState {
   status: "idle" | "running" | "error";
@@ -47,6 +54,7 @@ function SyncProviderInner({
   children,
 }: SyncProviderInnerProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const [syncState, setSyncState] = React.useState<ClientSyncState>(initialSyncState);
   const [isOffline, setIsOffline] = React.useState<boolean>(false);
@@ -146,6 +154,7 @@ function SyncProviderInner({
 
         if (prevStatusRef.current === "running" && data.status === "idle") {
           setJustCompleted(true);
+          void queryClient.invalidateQueries({ queryKey: PALETTE_QUERY_KEY });
           router.refresh();
           window.setTimeout(() => {
             setJustCompleted(false);
@@ -166,7 +175,7 @@ function SyncProviderInner({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [syncState.status, isOffline, router]);
+  }, [syncState.status, isOffline, queryClient, router]);
 
   const triggerManualSync = React.useCallback(async () => {
     if (isOffline) {
@@ -265,7 +274,7 @@ export function AppProviders({
           timezone={timezone}
           cfHandle={cfHandle}
         >
-          {children}
+          <CommandProvider>{children}</CommandProvider>
         </SyncProviderInner>
       </AppToastProvider>
     </QueryClientProvider>

@@ -21,6 +21,7 @@ import {
   saveUpsolveNote,
   snoozeUpsolveItem,
 } from "@/app/actions/upsolve";
+import { useCommandCenter } from "@/components/providers/command-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,9 +30,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useToast } from "@/components/ui/toast";
 import { formatAgeShort, getVerdictChip } from "@/lib/contests/format";
 import type { UpsolveItemView } from "@/lib/db/queries";
+import { PALETTE_QUERY_KEY, UPSOLVE_QUERY_KEY } from "@/lib/query-keys";
+import { isEditableTarget } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
-
-export const UPSOLVE_QUERY_KEY = ["upsolve", "queue"] as const;
 
 export interface UpsolveQueueProps {
   initialItems: UpsolveItemView[];
@@ -41,13 +42,6 @@ export interface UpsolveQueueProps {
 
 function problemUrl(contestId: number, index: string): string {
   return `https://codeforces.com/contest/${String(contestId)}/problem/${encodeURIComponent(index)}`;
-}
-
-function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  return target.isContentEditable;
 }
 
 function VerdictBadge({ verdict }: { verdict: string | null }) {
@@ -66,6 +60,7 @@ function VerdictBadge({ verdict }: { verdict: string | null }) {
 export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueueProps) {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
+  const { isOverlayOpen, setFocusedUpsolve } = useCommandCenter();
   const reducedMotion = useReducedMotion() ?? false;
 
   // Keep TanStack Query cache hydrated and synced with RSC refreshes.
@@ -81,6 +76,7 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
   }, [initialItems, queryClient]);
 
   // Filters & sort
+  const [searchQuery, setSearchQuery] = React.useState<string>("");
   const [selectedTag, setSelectedTag] = React.useState<string>("");
   const [selectedContest, setSelectedContest] = React.useState<string>("");
   const [minRating, setMinRating] = React.useState<string>("");
@@ -113,10 +109,16 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
   }, [items]);
 
   const filteredItems = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     const minVal = minRating.trim() !== "" ? Number(minRating) : null;
     const maxVal = maxRating.trim() !== "" ? Number(maxRating) : null;
 
     const list = items.filter((item) => {
+      if (q) {
+        const hay =
+          `${item.problemIndex} ${item.problemName} ${item.contestName} ${item.tags.join(" ")}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       if (selectedTag && !item.tags.includes(selectedTag)) return false;
       if (selectedContest && String(item.contestId) !== selectedContest) return false;
       if (minVal !== null && Number.isFinite(minVal)) {
@@ -135,13 +137,15 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
       sorted.sort((a, b) => b.priority - a.priority);
     }
     return sorted;
-  }, [items, selectedTag, selectedContest, minRating, maxRating, sortBy]);
+  }, [items, searchQuery, selectedTag, selectedContest, minRating, maxRating, sortBy]);
 
   const visibleItems = showAll ? filteredItems : filteredItems.slice(0, visibleCap);
   const clampedFocusIndex =
     visibleItems.length === 0 ? 0 : Math.min(focusedIndex, visibleItems.length - 1);
 
-  const hasFilters = Boolean(selectedTag || selectedContest || minRating || maxRating);
+  const hasFilters = Boolean(
+    searchQuery.trim() || selectedTag || selectedContest || minRating || maxRating,
+  );
 
   const handleMarkSolved = React.useCallback(
     async (item: UpsolveItemView) => {
@@ -175,7 +179,9 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
           description: res.error,
           variant: "danger",
         });
+        return;
       }
+      void queryClient.invalidateQueries({ queryKey: PALETTE_QUERY_KEY });
     },
     [items, pushToast, queryClient, reducedMotion],
   );
@@ -195,6 +201,7 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
         return;
       }
 
+      void queryClient.invalidateQueries({ queryKey: PALETTE_QUERY_KEY });
       pushToast({
         title: `Snoozed ${item.problemIndex}. ${item.problemName}`,
         description: `Hidden for ${String(days)} ${days === 1 ? "day" : "days"}.`,
@@ -217,13 +224,16 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
         return;
       }
 
+      void queryClient.invalidateQueries({ queryKey: PALETTE_QUERY_KEY });
       pushToast({
         title: `Dismissed ${item.problemIndex}. ${item.problemName}`,
         actionLabel: "Undo",
         durationMs: 5000,
         onAction: () => {
           queryClient.setQueryData(UPSOLVE_QUERY_KEY, previous);
-          void restoreUpsolveItem(item.id);
+          void restoreUpsolveItem(item.id).then(() => {
+            void queryClient.invalidateQueries({ queryKey: PALETTE_QUERY_KEY });
+          });
         },
       });
     },
@@ -252,11 +262,37 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
     [items, noteDraft, pushToast, queryClient],
   );
 
+  // Publish currently focused upsolve row to the Command Palette for verb actions (snooze/solve/dismiss/open).
+  const focusedItem = visibleItems[clampedFocusIndex] ?? null;
+  React.useEffect(() => {
+    if (!focusedItem) {
+      setFocusedUpsolve(null);
+      return;
+    }
+    setFocusedUpsolve({
+      item: focusedItem,
+      onSnooze: (days) => handleSnooze(focusedItem, days),
+      onMarkSolved: () => handleMarkSolved(focusedItem),
+      onDismiss: () => handleDismiss(focusedItem),
+      onOpen: () => {
+        window.open(
+          problemUrl(focusedItem.contestId, focusedItem.problemIndex),
+          "_blank",
+          "noopener,noreferrer",
+        );
+      },
+    });
+    return () => {
+      setFocusedUpsolve(null);
+    };
+  }, [focusedItem, handleDismiss, handleMarkSolved, handleSnooze, setFocusedUpsolve]);
+
   // Keyboard navigation (SPEC section 8.2): j/k move, o/Enter open, s snooze, d dismiss, n note.
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isOverlayOpen) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableElement(event.target)) return;
+      if (isEditableTarget(event.target)) return;
       if (visibleItems.length === 0) return;
 
       const current = visibleItems[clampedFocusIndex];
@@ -302,7 +338,7 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [clampedFocusIndex, handleDismiss, visibleItems]);
+  }, [clampedFocusIndex, handleDismiss, isOverlayOpen, visibleItems]);
 
   const panelState = items.length === 0 ? "empty" : "ready";
 
@@ -330,6 +366,24 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
         <div className="space-y-4">
           {/* Filters & sort bar */}
           <div className="flex flex-wrap items-end gap-2 rounded-md border border-border bg-surface-2 p-3">
+            <div className="min-w-44 flex-1 space-y-1">
+              <label htmlFor="upsolve-search" className="block text-xs text-muted">
+                Search (press /)
+              </label>
+              <Input
+                id="upsolve-search"
+                type="search"
+                data-page-search="true"
+                data-testid="upsolve-search-input"
+                placeholder="Problem, tag, or contest…"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                }}
+                className="text-xs"
+              />
+            </div>
+
             <div className="min-w-36 flex-1 space-y-1">
               <label htmlFor="filter-tag" className="block text-xs text-muted">
                 Tag
@@ -450,6 +504,7 @@ export function UpsolveQueue({ initialItems, visibleCap, cfHandle }: UpsolveQueu
                 size="sm"
                 variant="ghost"
                 onClick={() => {
+                  setSearchQuery("");
                   setSelectedTag("");
                   setSelectedContest("");
                   setMinRating("");

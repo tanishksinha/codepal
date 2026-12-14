@@ -3,12 +3,12 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CalendarPlus, Check, Clock, Download, ExternalLink } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { markUpsolveSolved, snoozeUpsolveItem } from "@/app/actions/upsolve";
 import { CountdownChip } from "@/components/features/contests/countdown-chip";
-import { UPSOLVE_QUERY_KEY } from "@/components/features/upsolve/upsolve-queue";
+import { DailyTrioPanel } from "@/components/features/today/daily-trio-panel";
 import { useSyncStatus } from "@/components/providers/sync-provider";
+import { UPSOLVE_QUERY_KEY } from "@/lib/query-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
@@ -20,11 +20,13 @@ import {
   getVerdictChip,
 } from "@/lib/contests/format";
 import type { UpcomingContestRow, UpsolveItemView } from "@/lib/db/queries";
+import type { DailyTrioBundle } from "@/lib/db/trio";
 import { buildGoogleCalendarUrl } from "@/lib/ics";
 
 export interface TodayDashboardProps {
   contests: UpcomingContestRow[];
   initialUpsolveItems: UpsolveItemView[];
+  initialTrio: DailyTrioBundle;
   timezone: string;
   cfHandle: string | null;
   renderedAtMs: number;
@@ -54,6 +56,7 @@ function formatNextSyncClock(lastSyncedAt: string | null, timezone: string): str
 export function TodayDashboard({
   contests,
   initialUpsolveItems,
+  initialTrio,
   timezone,
   cfHandle,
   renderedAtMs,
@@ -61,7 +64,6 @@ export function TodayDashboard({
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const { syncState, isOffline } = useSyncStatus();
-  const reducedMotion = useReducedMotion() ?? false;
   const [solvingIds, setSolvingIds] = React.useState<Set<string>>(() => new Set());
 
   const { data: items } = useQuery<UpsolveItemView[]>({
@@ -92,6 +94,10 @@ export function TodayDashboard({
         old.filter((i) => i.id !== item.id),
       );
     };
+
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     if (reducedMotion) {
       commit();
@@ -271,6 +277,9 @@ export function TodayDashboard({
             </Panel>
           )}
 
+          {/* Daily Trio (Warm-up, Stretch, CSES) */}
+          <DailyTrioPanel initialTrio={initialTrio} cfHandle={cfHandle} />
+
           {/* Top 5 of the upsolve queue */}
           <Panel
             title="Upsolve queue"
@@ -287,72 +296,57 @@ export function TodayDashboard({
             empty={{ message: "Queue clear. Nothing owed. Go build." }}
           >
             <ul className="space-y-2" aria-label="Top upsolve items">
-              <AnimatePresence initial={false}>
-                {topFive.map((item) => {
-                  const isSolving = solvingIds.has(item.id);
-                  const chip = getVerdictChip(item.attemptVerdict);
+              {topFive.map((item) => {
+                const isSolving = solvingIds.has(item.id);
+                const chip = getVerdictChip(item.attemptVerdict);
 
-                  return (
-                    <motion.li
-                      key={item.id}
-                      layout={!reducedMotion}
-                      initial={false}
-                      animate={{ opacity: isSolving ? 0.55 : 1, height: "auto" }}
-                      exit={
-                        reducedMotion
-                          ? { opacity: 0 }
-                          : { opacity: 0, height: 0, marginBottom: 0, overflow: "hidden" }
-                      }
-                      transition={{ duration: reducedMotion ? 0 : 0.15, ease: "easeOut" }}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-2.5"
-                    >
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <a
-                            href={problemUrl(item.contestId, item.problemIndex)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="relative font-medium text-text hover:text-accent"
-                          >
-                            <span className="font-mono text-accent">{item.problemIndex}. </span>
-                            <span>{item.problemName}</span>
-                            {isSolving ? (
-                              <motion.span
-                                aria-hidden="true"
-                                initial={{ scaleX: 0 }}
-                                animate={{ scaleX: 1 }}
-                                transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
-                                style={{ transformOrigin: "left center" }}
-                                className="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 bg-success"
-                              />
-                            ) : null}
-                          </a>
-                          <Badge tone={item.rating !== null ? "accent" : "muted"}>
-                            {item.rating !== null ? String(item.rating) : "unrated"}
-                          </Badge>
-                          <Badge tone={chip.tone}>{chip.label}</Badge>
-                        </div>
-                        <p className="truncate text-xs text-muted">{item.contestName}</p>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            void handleSolve(item);
-                          }}
-                          aria-label={`Mark ${item.problemIndex}. ${item.problemName} solved`}
+                return (
+                  <li
+                    key={item.id}
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-2.5 transition-opacity duration-150 ${isSolving ? "opacity-55" : "opacity-100"}`}
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a
+                          href={problemUrl(item.contestId, item.problemIndex)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="relative font-medium text-text hover:text-accent"
                         >
-                          <Check aria-hidden="true" className="size-3.5 text-success" />
-                          <span>Solved</span>
-                        </Button>
+                          <span className="font-mono text-accent">{item.problemIndex}. </span>
+                          <span>{item.problemName}</span>
+                          {isSolving ? (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 origin-left animate-strike bg-success"
+                            />
+                          ) : null}
+                        </a>
+                        <Badge tone={item.rating !== null ? "accent" : "muted"}>
+                          {item.rating !== null ? String(item.rating) : "unrated"}
+                        </Badge>
+                        <Badge tone={chip.tone}>{chip.label}</Badge>
                       </div>
-                    </motion.li>
-                  );
-                })}
-              </AnimatePresence>
+                      <p className="truncate text-xs text-muted">{item.contestName}</p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          void handleSolve(item);
+                        }}
+                        aria-label={`Mark ${item.problemIndex}. ${item.problemName} solved`}
+                      >
+                        <Check aria-hidden="true" className="size-3.5 text-success" />
+                        <span>Solved</span>
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </Panel>
         </div>
