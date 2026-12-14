@@ -1,6 +1,7 @@
 import * as React from "react";
 import { BottomTabBar } from "@/components/shell/bottom-tab-bar";
 import { IconRail } from "@/components/shell/icon-rail";
+import { SourceStatusBanner } from "@/components/shell/source-status-banner";
 import { TopBar } from "@/components/shell/top-bar";
 
 export interface AppShellProps {
@@ -36,6 +37,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar displayName={displayName} email={email} avatarUrl={avatarUrl} />
+        <SourceStatusBanner />
 
         <main
           id="main-content"

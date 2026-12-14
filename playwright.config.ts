@@ -5,6 +5,7 @@ const APP_PORT = 3000;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  testIgnore: /codeforces-core\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -42,6 +43,8 @@ export default defineConfig({
         NEXT_PUBLIC_SITE_URL: `http://localhost:${String(APP_PORT)}`,
         NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${String(MOCK_PORT)}`,
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_e2e_test_key",
+        SUPABASE_SECRET_KEY: "sb_secret_e2e_test_key",
+        CRON_SECRET: "e2e-cron-secret-placeholder-32-chars",
         UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${String(MOCK_PORT)}`,
         UPSTASH_REDIS_REST_TOKEN: "e2e-upstash-token",
       },

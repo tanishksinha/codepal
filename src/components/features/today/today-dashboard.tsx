@@ -1,0 +1,415 @@
+"use client";
+
+import * as React from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, CalendarPlus, Check, Clock, Download, ExternalLink } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import Link from "next/link";
+import { markUpsolveSolved, snoozeUpsolveItem } from "@/app/actions/upsolve";
+import { CountdownChip } from "@/components/features/contests/countdown-chip";
+import { UPSOLVE_QUERY_KEY } from "@/components/features/upsolve/upsolve-queue";
+import { useSyncStatus } from "@/components/providers/sync-provider";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/ui/panel";
+import { useToast } from "@/components/ui/toast";
+import {
+  formatAgeShort,
+  formatDuration,
+  formatLocalStartTime,
+  getVerdictChip,
+} from "@/lib/contests/format";
+import type { UpcomingContestRow, UpsolveItemView } from "@/lib/db/queries";
+import { buildGoogleCalendarUrl } from "@/lib/ics";
+
+export interface TodayDashboardProps {
+  contests: UpcomingContestRow[];
+  initialUpsolveItems: UpsolveItemView[];
+  timezone: string;
+  cfHandle: string | null;
+  renderedAtMs: number;
+}
+
+const THREE_HOURS_MS = 3 * 3_600_000;
+
+function problemUrl(contestId: number, index: string): string {
+  return `https://codeforces.com/contest/${String(contestId)}/problem/${encodeURIComponent(index)}`;
+}
+
+function formatNextSyncClock(lastSyncedAt: string | null, timezone: string): string {
+  const baseMs = lastSyncedAt ? new Date(lastSyncedAt).getTime() : Date.now();
+  const nextDate = new Date(baseMs + 30 * 60_000);
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: timezone,
+    }).format(nextDate);
+  } catch {
+    return "--:--";
+  }
+}
+
+export function TodayDashboard({
+  contests,
+  initialUpsolveItems,
+  timezone,
+  cfHandle,
+  renderedAtMs,
+}: TodayDashboardProps) {
+  const queryClient = useQueryClient();
+  const { pushToast } = useToast();
+  const { syncState, isOffline } = useSyncStatus();
+  const reducedMotion = useReducedMotion() ?? false;
+  const [solvingIds, setSolvingIds] = React.useState<Set<string>>(() => new Set());
+
+  const { data: items } = useQuery<UpsolveItemView[]>({
+    queryKey: UPSOLVE_QUERY_KEY,
+    queryFn: () => Promise.resolve(initialUpsolveItems),
+    initialData: initialUpsolveItems,
+    staleTime: Infinity,
+  });
+
+  React.useEffect(() => {
+    queryClient.setQueryData(UPSOLVE_QUERY_KEY, initialUpsolveItems);
+  }, [initialUpsolveItems, queryClient]);
+
+  const imminentContest = contests.find((c) => {
+    const diff = new Date(c.startTime).getTime() - renderedAtMs;
+    return diff > -c.durationSeconds * 1000 && diff <= THREE_HOURS_MS;
+  });
+
+  const topItem = items[0] ?? null;
+  const topFive = items.slice(0, 5);
+  const upNextContests = contests.slice(0, 3);
+
+  async function handleSolve(item: UpsolveItemView) {
+    const previous = queryClient.getQueryData<UpsolveItemView[]>(UPSOLVE_QUERY_KEY) ?? items;
+
+    const commit = () => {
+      queryClient.setQueryData<UpsolveItemView[]>(UPSOLVE_QUERY_KEY, (old = []) =>
+        old.filter((i) => i.id !== item.id),
+      );
+    };
+
+    if (reducedMotion) {
+      commit();
+    } else {
+      setSolvingIds((prev) => new Set(prev).add(item.id));
+      window.setTimeout(() => {
+        commit();
+        setSolvingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(item.id);
+          return next;
+        });
+      }, 210);
+    }
+
+    const res = await markUpsolveSolved(item.id);
+    if (!res.ok) {
+      queryClient.setQueryData(UPSOLVE_QUERY_KEY, previous);
+      pushToast({ title: "Could not mark solved", description: res.error, variant: "danger" });
+    }
+  }
+
+  async function handleQuickSnooze(item: UpsolveItemView) {
+    const previous = queryClient.getQueryData<UpsolveItemView[]>(UPSOLVE_QUERY_KEY) ?? items;
+    queryClient.setQueryData<UpsolveItemView[]>(UPSOLVE_QUERY_KEY, (old = []) =>
+      old.filter((i) => i.id !== item.id),
+    );
+    const res = await snoozeUpsolveItem({ id: item.id, days: 1 });
+    if (!res.ok) {
+      queryClient.setQueryData(UPSOLVE_QUERY_KEY, previous);
+      pushToast({ title: "Could not snooze item", description: res.error, variant: "danger" });
+    } else {
+      pushToast({ title: `Snoozed ${item.problemIndex}. ${item.problemName} for 1 day` });
+    }
+  }
+
+  const cfStatusText = isOffline
+    ? "cf offline"
+    : syncState.status === "running"
+      ? `cf syncing (${syncState.progressLine ?? "in progress"})`
+      : syncState.status === "error"
+        ? "cf error | retrying"
+        : `cf ok | next sync ${formatNextSyncClock(syncState.lastSyncedAt ?? syncState.lastSuccessAt, timezone)}`;
+
+  return (
+    <div data-page="today" className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-[1fr_var(--right-rail)]">
+        {/* Main column */}
+        <div className="min-w-0 space-y-4">
+          {/* Next action hero: imminent contest (<3h) else top upsolve item */}
+          {imminentContest ? (
+            <Panel
+              title="Next action — Contest starting soon"
+              data-testid="today-hero-contest"
+              action={<CountdownChip startTimeIso={imminentContest.startTime} />}
+            >
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <h3 className="text-lg font-semibold text-text">{imminentContest.name}</h3>
+                  <p className="font-mono text-xs text-muted tabular">
+                    {formatLocalStartTime(imminentContest.startTime, timezone)} ·{" "}
+                    {formatDuration(imminentContest.durationSeconds)} · {imminentContest.type}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button asChild size="sm">
+                    <a
+                      href={`https://codeforces.com/contests/${String(imminentContest.id)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>Open on Codeforces</span>
+                      <ExternalLink aria-hidden="true" className="size-3.5" />
+                    </a>
+                  </Button>
+                  <Button asChild size="sm" variant="secondary">
+                    <a
+                      href={`/api/ics/contest/${String(imminentContest.id)}`}
+                      download={`cf-${String(imminentContest.id)}.ics`}
+                    >
+                      <Download aria-hidden="true" className="size-3.5" />
+                      <span>.ics</span>
+                    </a>
+                  </Button>
+                  <Button asChild size="sm" variant="secondary">
+                    <a
+                      href={buildGoogleCalendarUrl(imminentContest)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <CalendarPlus aria-hidden="true" className="size-3.5" />
+                      <span>Google Cal</span>
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            </Panel>
+          ) : (
+            <Panel
+              title="Next action"
+              data-testid="today-hero-upsolve"
+              state={topItem ? "ready" : "empty"}
+              empty={{
+                message: "Queue clear. Nothing owed. Go build.",
+                action: !cfHandle ? (
+                  <Button asChild size="sm" variant="secondary">
+                    <Link href="/onboarding">Connect Codeforces handle</Link>
+                  </Button>
+                ) : undefined,
+              }}
+            >
+              {topItem ? (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={problemUrl(topItem.contestId, topItem.problemIndex)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-lg font-semibold text-text hover:text-accent"
+                      >
+                        <span className="font-mono text-accent">{topItem.problemIndex}. </span>
+                        {topItem.problemName}
+                      </a>
+                      <Badge tone={topItem.rating !== null ? "accent" : "muted"}>
+                        {topItem.rating !== null ? String(topItem.rating) : "unrated"}
+                      </Badge>
+                      <Badge tone={getVerdictChip(topItem.attemptVerdict).tone}>
+                        {getVerdictChip(topItem.attemptVerdict).label}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted">
+                      {topItem.contestName} ·{" "}
+                      <span className="font-mono tabular">
+                        {formatAgeShort(topItem.contestEndTime)}
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild size="sm">
+                      <a
+                        href={problemUrl(topItem.contestId, topItem.problemIndex)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>Open problem</span>
+                        <ExternalLink aria-hidden="true" className="size-3.5" />
+                      </a>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        void handleSolve(topItem);
+                      }}
+                    >
+                      <Check aria-hidden="true" className="size-3.5 text-success" />
+                      <span>Mark solved</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        void handleQuickSnooze(topItem);
+                      }}
+                    >
+                      <Clock aria-hidden="true" className="size-3.5" />
+                      <span>Snooze 1d</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </Panel>
+          )}
+
+          {/* Top 5 of the upsolve queue */}
+          <Panel
+            title="Upsolve queue"
+            state={topFive.length === 0 ? "empty" : "ready"}
+            action={
+              <Link
+                href="/upsolve"
+                className="inline-flex items-center gap-1 font-mono text-xs text-accent hover:underline"
+              >
+                <span>See all ({String(items.length)})</span>
+                <ArrowRight aria-hidden="true" className="size-3" />
+              </Link>
+            }
+            empty={{ message: "Queue clear. Nothing owed. Go build." }}
+          >
+            <ul className="space-y-2" aria-label="Top upsolve items">
+              <AnimatePresence initial={false}>
+                {topFive.map((item) => {
+                  const isSolving = solvingIds.has(item.id);
+                  const chip = getVerdictChip(item.attemptVerdict);
+
+                  return (
+                    <motion.li
+                      key={item.id}
+                      layout={!reducedMotion}
+                      initial={false}
+                      animate={{ opacity: isSolving ? 0.55 : 1, height: "auto" }}
+                      exit={
+                        reducedMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, height: 0, marginBottom: 0, overflow: "hidden" }
+                      }
+                      transition={{ duration: reducedMotion ? 0 : 0.15, ease: "easeOut" }}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={problemUrl(item.contestId, item.problemIndex)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="relative font-medium text-text hover:text-accent"
+                          >
+                            <span className="font-mono text-accent">{item.problemIndex}. </span>
+                            <span>{item.problemName}</span>
+                            {isSolving ? (
+                              <motion.span
+                                aria-hidden="true"
+                                initial={{ scaleX: 0 }}
+                                animate={{ scaleX: 1 }}
+                                transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
+                                style={{ transformOrigin: "left center" }}
+                                className="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 bg-success"
+                              />
+                            ) : null}
+                          </a>
+                          <Badge tone={item.rating !== null ? "accent" : "muted"}>
+                            {item.rating !== null ? String(item.rating) : "unrated"}
+                          </Badge>
+                          <Badge tone={chip.tone}>{chip.label}</Badge>
+                        </div>
+                        <p className="truncate text-xs text-muted">{item.contestName}</p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            void handleSolve(item);
+                          }}
+                          aria-label={`Mark ${item.problemIndex}. ${item.problemName} solved`}
+                        >
+                          <Check aria-hidden="true" className="size-3.5 text-success" />
+                          <span>Solved</span>
+                        </Button>
+                      </div>
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
+            </ul>
+          </Panel>
+        </div>
+
+        {/* Right rail: Up next (contests only in Phase 1) */}
+        <aside aria-label="Up next" className="space-y-4">
+          <Panel
+            title="Up next"
+            state={upNextContests.length === 0 ? "empty" : "ready"}
+            action={
+              <Link
+                href="/contests"
+                className="inline-flex items-center gap-1 font-mono text-xs text-accent hover:underline"
+              >
+                <span>All contests</span>
+                <ArrowRight aria-hidden="true" className="size-3" />
+              </Link>
+            }
+            empty={{ message: "No rated rounds this week. Good time to upsolve." }}
+          >
+            <ul className="space-y-2.5">
+              {upNextContests.map((contest) => (
+                <li
+                  key={contest.id}
+                  className="space-y-2 rounded-md border border-border bg-surface-2 p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <a
+                      href={`https://codeforces.com/contests/${String(contest.id)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm font-medium text-text hover:text-accent"
+                    >
+                      {contest.name}
+                    </a>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-muted tabular">
+                      {formatLocalStartTime(contest.startTime, timezone)}
+                    </span>
+                    <CountdownChip startTimeIso={contest.startTime} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </aside>
+      </div>
+
+      {/* Monospaced terminal status line (SPEC section 11) */}
+      <footer
+        data-testid="today-status-line"
+        className="flex items-center justify-between rounded-md border border-border bg-surface px-3 py-1.5 font-mono text-xs text-muted tabular"
+      >
+        <span>{cfStatusText}</span>
+        {cfHandle ? <span>handle: {cfHandle}</span> : <span>no cf handle</span>}
+      </footer>
+    </div>
+  );
+}

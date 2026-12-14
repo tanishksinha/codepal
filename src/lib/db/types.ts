@@ -3,27 +3,286 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
-      profiles: {
+      cf_contests: {
         Row: {
           created_at: string;
-          display_name: string;
-          id: string;
-          timezone: string;
+          duration_seconds: number;
+          id: number;
+          name: string;
+          phase: string;
+          start_time: string | null;
+          type: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
-          display_name?: string;
-          id: string;
-          timezone?: string;
+          duration_seconds: number;
+          id: number;
+          name: string;
+          phase: string;
+          start_time?: string | null;
+          type: string;
           updated_at?: string;
         };
         Update: {
           created_at?: string;
+          duration_seconds?: number;
+          id?: number;
+          name?: string;
+          phase?: string;
+          start_time?: string | null;
+          type?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      cf_problems: {
+        Row: {
+          contest_id: number;
+          created_at: string;
+          index: string;
+          name: string;
+          rating: number | null;
+          tags: string[];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          contest_id: number;
+          created_at?: string;
+          index: string;
+          name: string;
+          rating?: number | null;
+          tags?: string[];
+          updated_at?: string;
+        };
+        Update: {
+          contest_id?: number;
+          created_at?: string;
+          index?: string;
+          name?: string;
+          rating?: number | null;
+          tags?: string[];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      cf_submissions: {
+        Row: {
+          contest_id: number | null;
+          created_at: string;
+          is_team: boolean;
+          participant_type: string;
+          problem_index: string;
+          problem_name: string;
+          submission_id: number;
+          submitted_at: string;
+          updated_at: string;
+          user_id: string;
+          verdict: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          contest_id?: number | null;
+          created_at?: string;
+          is_team?: boolean;
+          participant_type: string;
+          problem_index: string;
+          problem_name?: string;
+          submission_id: number;
+          submitted_at: string;
+          updated_at?: string;
+          user_id: string;
+          verdict?: string | null;
+        };
+        Update: {
+          contest_id?: number | null;
+          created_at?: string;
+          is_team?: boolean;
+          participant_type?: string;
+          problem_index?: string;
+          problem_name?: string;
+          submission_id?: number;
+          submitted_at?: string;
+          updated_at?: string;
+          user_id?: string;
+          verdict?: string | null;
+        };
+        Relationships: [];
+      };
+      ics_tokens: {
+        Row: {
+          created_at: string;
+          rotated_at: string;
+          token: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          rotated_at?: string;
+          token: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          rotated_at?: string;
+          token?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      profiles: {
+        Row: {
+          cf_avatar: string | null;
+          cf_handle: string | null;
+          cf_max_rating: number | null;
+          cf_rank: string | null;
+          cf_rating: number | null;
+          created_at: string;
+          default_rating: number;
+          display_name: string;
+          github_username: string | null;
+          id: string;
+          include_virtual: boolean;
+          last_active_at: string | null;
+          onboarding_done: boolean;
+          timezone: string;
+          updated_at: string;
+          upsolve_history_days: number;
+          upsolve_visible_cap: number;
+          upsolve_window: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          cf_avatar?: string | null;
+          cf_handle?: string | null;
+          cf_max_rating?: number | null;
+          cf_rank?: string | null;
+          cf_rating?: number | null;
+          created_at?: string;
+          default_rating?: number;
           display_name?: string;
-          id?: string;
+          github_username?: string | null;
+          id: string;
+          include_virtual?: boolean;
+          last_active_at?: string | null;
+          onboarding_done?: boolean;
           timezone?: string;
           updated_at?: string;
+          upsolve_history_days?: number;
+          upsolve_visible_cap?: number;
+          upsolve_window?: number;
+        };
+        Update: {
+          cf_avatar?: string | null;
+          cf_handle?: string | null;
+          cf_max_rating?: number | null;
+          cf_rank?: string | null;
+          cf_rating?: number | null;
+          created_at?: string;
+          default_rating?: number;
+          display_name?: string;
+          github_username?: string | null;
+          id?: string;
+          include_virtual?: boolean;
+          last_active_at?: string | null;
+          onboarding_done?: boolean;
+          timezone?: string;
+          updated_at?: string;
+          upsolve_history_days?: number;
+          upsolve_visible_cap?: number;
+          upsolve_window?: number;
+        };
+        Relationships: [];
+      };
+      sync_state: {
+        Row: {
+          created_at: string;
+          cursor: NonNullable<Json>;
+          last_error: string | null;
+          last_success_at: string | null;
+          last_synced_at: string | null;
+          lease_until: string | null;
+          source: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          cursor?: NonNullable<Json>;
+          last_error?: string | null;
+          last_success_at?: string | null;
+          last_synced_at?: string | null;
+          lease_until?: string | null;
+          source: string;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          cursor?: NonNullable<Json>;
+          last_error?: string | null;
+          last_success_at?: string | null;
+          last_synced_at?: string | null;
+          lease_until?: string | null;
+          source?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      upsolve_items: {
+        Row: {
+          attempt_verdict: string | null;
+          contest_id: number;
+          created_at: string;
+          id: string;
+          notes: string;
+          priority: number;
+          problem_index: string;
+          snoozed_until: string | null;
+          solved_at: string | null;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempt_verdict?: string | null;
+          contest_id: number;
+          created_at?: string;
+          id?: string;
+          notes?: string;
+          priority?: number;
+          problem_index: string;
+          snoozed_until?: string | null;
+          solved_at?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          attempt_verdict?: string | null;
+          contest_id?: number;
+          created_at?: string;
+          id?: string;
+          notes?: string;
+          priority?: number;
+          problem_index?: string;
+          snoozed_until?: string | null;
+          solved_at?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
         };
         Relationships: [];
       };
@@ -43,20 +302,23 @@ export type Database = {
   };
 };
 
-type DefaultSchema = Database[Extract<keyof Database, "public">];
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
-    keyof (DefaultSchema["Tables"] & DefaultSchema["Views"]) | { schema: keyof Database },
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof Database;
+    schema: keyof DatabaseWithoutInternals;
   }
-    ? keyof (Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-        Database[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof Database }
-  ? (Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-      Database[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R;
     }
     ? R
@@ -71,14 +333,14 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof Database },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof Database;
+    schema: keyof DatabaseWithoutInternals;
   }
-    ? keyof Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof Database }
-  ? Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I;
     }
     ? I
@@ -93,14 +355,14 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof Database },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof Database;
+    schema: keyof DatabaseWithoutInternals;
   }
-    ? keyof Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof Database }
-  ? Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U;
     }
     ? U
@@ -114,28 +376,29 @@ export type TablesUpdate<
     : never;
 
 export type Enums<
-  DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"] | { schema: keyof Database },
+  DefaultSchemaEnumNameOrOptions extends
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
-    schema: keyof Database;
+    schema: keyof DatabaseWithoutInternals;
   }
-    ? keyof Database[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
     : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends { schema: keyof Database }
-  ? Database[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
     : never;
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-    keyof DefaultSchema["CompositeTypes"] | { schema: keyof Database },
+    keyof DefaultSchema["CompositeTypes"] | { schema: keyof DatabaseWithoutInternals },
   CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
-    schema: keyof Database;
+    schema: keyof DatabaseWithoutInternals;
   }
-    ? keyof Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
     : never) = never,
-> = PublicCompositeTypeNameOrOptions extends { schema: keyof Database }
-  ? Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
     : never;

@@ -108,6 +108,19 @@ const server = http.createServer((req, res) => {
       id: MOCK_USER.id,
       display_name: "Tanishk Sinha",
       timezone: "Asia/Kolkata",
+      cf_handle: null,
+      cf_rating: null,
+      cf_max_rating: null,
+      cf_rank: null,
+      cf_avatar: null,
+      github_username: "tanishksinha",
+      default_rating: 1200,
+      upsolve_window: 300,
+      upsolve_visible_cap: 10,
+      upsolve_history_days: 90,
+      include_virtual: false,
+      onboarding_done: true,
+      last_active_at: "2026-12-14T00:00:00.000Z",
       created_at: "2026-11-18T00:00:00.000Z",
       updated_at: "2026-11-18T00:00:00.000Z",
     };
@@ -120,6 +133,24 @@ const server = http.createServer((req, res) => {
 
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify([row]));
+    return;
+  }
+
+  // PostgREST fallback for Phase 1 tables in Phase 0 foundation smoke
+  if (url.pathname.startsWith("/rest/v1/")) {
+    const accept = req.headers.accept ?? "";
+    if (req.method === "GET") {
+      if (accept.includes("application/vnd.pgrst.object+json")) {
+        res.writeHead(406, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ code: "PGRST116", message: "0 rows" }));
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end("[]");
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end("[]");
     return;
   }
 

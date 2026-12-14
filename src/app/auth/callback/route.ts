@@ -26,12 +26,22 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(parsed.data.code);
+  const { data: sessionData, error } = await supabase.auth.exchangeCodeForSession(parsed.data.code);
 
   if (error) {
     return NextResponse.redirect(new URL("/?error=auth_callback_failed", request.url));
   }
 
-  const destination = sanitizeNextPath(parsed.data.next, "/today");
+  let destination = sanitizeNextPath(parsed.data.next, "/today");
+  const userId = sessionData.user.id;
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("onboarding_done")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profile && !profile.onboarding_done) {
+    destination = "/onboarding";
+  }
+
   return NextResponse.redirect(new URL(destination, request.url));
 }
