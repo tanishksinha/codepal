@@ -9,7 +9,7 @@ import { formatSourceBanner } from "@/lib/upsolve";
 export function SourceStatusBanner() {
   const { syncState, timezone, isOffline, triggerManualSync, cooldownSeconds } = useSyncStatus();
 
-  const showError = syncState.status === "error";
+  const showError = syncState.status === "error" || syncState.lastError !== null;
   if (!isOffline && !showError) return null;
 
   if (!isOffline && syncState.lastError === "handle_not_found") {

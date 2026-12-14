@@ -374,7 +374,6 @@ export async function runCodeforcesSyncSlice(
     status: "running",
     cursor,
     lease_until: leaseUntil,
-    last_error: null,
   });
 
   const client = getCodeforcesClient();

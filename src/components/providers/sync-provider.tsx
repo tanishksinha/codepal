@@ -96,7 +96,7 @@ function SyncProviderInner({
         });
         if (cancelled) return;
         if (res.status === 202) {
-          setSyncState((prev) => ({ ...prev, status: "running", lastError: null }));
+          setSyncState((prev) => ({ ...prev, status: "running" }));
         }
       } catch {
         if (!cancelled && typeof navigator !== "undefined" && !navigator.onLine) {
@@ -198,7 +198,7 @@ function SyncProviderInner({
 
       if (res.status === 202) {
         prevStatusRef.current = "running";
-        setSyncState((prev) => ({ ...prev, status: "running", lastError: null }));
+        setSyncState((prev) => ({ ...prev, status: "running" }));
         setCooldownSeconds(60);
         return;
       }
