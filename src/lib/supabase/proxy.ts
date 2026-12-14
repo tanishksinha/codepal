@@ -27,7 +27,7 @@ function applySecurityHeaders(response: NextResponse, supabaseOrigin: string): v
     "default-src 'self'",
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: https://avatars.githubusercontent.com https://lh3.googleusercontent.com`,
+    `img-src 'self' data: blob: https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://userpic.codeforces.org`,
     "font-src 'self' data:",
     `connect-src 'self' ${supabaseOrigin}`,
     "frame-ancestors 'none'",
