@@ -59,6 +59,8 @@ jobs:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_build_key
+          SUPABASE_SECRET_KEY: sb_secret_ci_build_key
+          CRON_SECRET: ci-cron-secret-placeholder-32-chars
           UPSTASH_REDIS_REST_URL: http://127.0.0.1:8079
           UPSTASH_REDIS_REST_TOKEN: ci-upstash-token
         run: pnpm build
@@ -154,12 +156,24 @@ jobs:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_e2e_test_key
+          SUPABASE_SECRET_KEY: sb_secret_e2e_test_key
+          CRON_SECRET: e2e-cron-secret-placeholder-32-chars
           UPSTASH_REDIS_REST_URL: http://127.0.0.1:54399
           UPSTASH_REDIS_REST_TOKEN: e2e-upstash-token
         run: pnpm build
 
-      - name: Run Playwright E2E and axe accessibility tests
+      - name: Run Playwright Phase 0 E2E and axe accessibility tests
         run: pnpm test:e2e
+
+      - name: Run Playwright Phase 1 Codeforces E2E and axe tests (local Supabase + Redis)
+        run: |
+          eval "$(supabase status -o env)"
+          export LOCAL_SUPABASE_URL="$API_URL"
+          export LOCAL_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
+          export LOCAL_SUPABASE_SECRET_KEY="${SECRET_KEY:-$SERVICE_ROLE_KEY}"
+          export LOCAL_REDIS_URL="http://127.0.0.1:8079"
+          export LOCAL_REDIS_TOKEN="local-dev-upstash-token"
+          pnpm test:e2e:cf
 
       - name: Upload Playwright report & screenshots
         if: always()

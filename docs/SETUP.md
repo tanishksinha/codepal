@@ -30,6 +30,7 @@ Never paste secrets into chat. Copy `.env.example` to `.env.local` and store key
 2. Go to **Project Settings → API Keys**:
    - Copy the **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
    - Copy the **Publishable key** (`sb_publishable_...`) → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - Copy the **Secret key** (`sb_secret_...`) → `SUPABASE_SECRET_KEY` (server-only; never expose to client bundles)
 3. Go to **Authentication → URL Configuration**:
    - Set **Site URL** to your production domain (e.g. `https://cockpit.yourdomain.com`).
    - Add `https://cockpit.yourdomain.com/auth/callback` and `http://localhost:3000/auth/callback` under **Redirect URLs**.
@@ -76,8 +77,29 @@ GitHub allows only one callback URL per OAuth App, so create two apps under **Gi
    - `NEXT_PUBLIC_SITE_URL` (`https://<your-vercel-domain>`)
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - `SUPABASE_SECRET_KEY`
    - `UPSTASH_REDIS_REST_URL`
    - `UPSTASH_REDIS_REST_TOKEN`
+   - `CRON_SECRET` (generate 32+ random characters, e.g. `openssl rand -hex 32`)
+
+### 2.6 Scheduled Background Sync (`pg_cron` preferred, GitHub Actions fallback)
+
+**Preferred (Supabase `pg_cron` + `pg_net`):** Enable `pg_cron` and `pg_net` in your hosted Supabase project (**Database → Extensions**), then schedule the 30-minute Codeforces sync backstop in the SQL Editor (replace `<your-domain>` and `<CRON_SECRET>`):
+
+```sql
+select cron.schedule(
+  'cockpit-cf-sync-30m',
+  '*/30 * * * *',
+  $$
+  select net.http_get(
+    url := 'https://<your-domain>/api/cron/cf-sync',
+    headers := jsonb_build_object('Authorization', 'Bearer <CRON_SECRET>')
+  );
+  $$
+);
+```
+
+**Fallback (GitHub Actions):** `.github/workflows/cron.yml` is set to `workflow_dispatch`-only until you deploy and add `APP_URL` and `CRON_SECRET` under **GitHub Repository Settings → Secrets and variables → Actions**. Once deployed, you may add a `schedule` trigger if not using `pg_cron`.
 
 ---
 
@@ -106,8 +128,10 @@ pnpm lint               # ESLint strict check (no Docker required)
 pnpm format:check       # Prettier check (no Docker required)
 pnpm test               # Unit & component tests (no Docker required)
 pnpm build              # Production Next.js build (no Docker required)
-pnpm test:e2e           # Playwright E2E + axe accessibility suite (no Docker required)
+pnpm test:e2e           # Phase 0 Playwright E2E + axe suite (no Docker required)
+pnpm test:e2e:cf        # Phase 1 Codeforces E2E + axe suite (requires local Supabase + Redis)
 pnpm test:integration   # RLS & Redis Lua integration tests (requires Docker)
+CF_SMOKE=1 pnpm test:smoke  # Optional live Codeforces API smoke test (manual flag)
 ```
 
 ---
