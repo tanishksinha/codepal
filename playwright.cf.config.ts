@@ -13,7 +13,7 @@ const CRON_SECRET = process.env.LOCAL_CRON_SECRET ?? "local-e2e-cron-secret-32-c
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: /codeforces-core\.spec\.ts/,
+  testMatch: /(codeforces-core|trio-palette)\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,

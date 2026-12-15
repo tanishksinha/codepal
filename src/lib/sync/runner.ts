@@ -1,4 +1,5 @@
 import "server-only";
+import { reconcileUserDailyTrio } from "@/lib/db/trio";
 import type { Json } from "@/lib/db/types";
 import {
   CfHandleNotFoundError,
@@ -505,8 +506,9 @@ export async function runCodeforcesSyncSlice(
             if (error) throw new Error(`Failed to upsert cf_submissions: ${error.message}`);
           }
 
-          // Reconcile immediately after each page so partial queue data is visible right away.
+          // Reconcile immediately after each page so partial queue & trio data is visible right away.
           await reconcileUserUpsolve(userId);
+          await reconcileUserDailyTrio(userId);
         }
 
         const newestSeenId = page[0]?.id ?? null;
@@ -533,6 +535,7 @@ export async function runCodeforcesSyncSlice(
 
     if (profile.cf_handle) {
       await reconcileUserUpsolve(userId);
+      await reconcileUserDailyTrio(userId);
     }
 
     const doneIso = new Date().toISOString();

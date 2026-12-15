@@ -5,7 +5,7 @@ const APP_PORT = 3000;
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testIgnore: /codeforces-core\.spec\.ts/,
+  testIgnore: /(codeforces-core|trio-palette)\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

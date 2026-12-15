@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { TodayDashboard } from "@/components/features/today/today-dashboard";
 import { getUpcomingContests, getUpsolveItemsView } from "@/lib/db/queries";
+import { getOrCreateTodayTrio } from "@/lib/db/trio";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -17,17 +18,26 @@ export default async function TodayPage() {
   if (!user) redirect("/");
 
   const now = new Date();
-  const [{ data: profile }, contests, upsolveItems] = await Promise.all([
-    supabase.from("profiles").select("timezone, cf_handle").eq("id", user.id).maybeSingle(),
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("timezone, cf_handle")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const timezone = profile?.timezone ?? "Asia/Kolkata";
+
+  const [contests, upsolveItems, trio] = await Promise.all([
     getUpcomingContests(supabase),
     getUpsolveItemsView(supabase, user.id, now),
+    getOrCreateTodayTrio(user.id, timezone, now),
   ]);
 
   return (
     <TodayDashboard
       contests={contests}
       initialUpsolveItems={upsolveItems}
-      timezone={profile?.timezone ?? "Asia/Kolkata"}
+      initialTrio={trio}
+      timezone={timezone}
       cfHandle={profile?.cf_handle ?? null}
       renderedAtMs={now.getTime()}
     />

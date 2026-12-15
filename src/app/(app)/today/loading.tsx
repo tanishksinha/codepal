@@ -11,6 +11,17 @@ export default function TodayLoading() {
           skeleton={<Skeleton className="h-24 w-full" />}
         />
         <Panel
+          title="Daily Trio"
+          state="loading"
+          skeleton={
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <Skeleton className="h-36 w-full" />
+              <Skeleton className="h-36 w-full" />
+              <Skeleton className="h-36 w-full" />
+            </div>
+          }
+        />
+        <Panel
           title="Upsolve queue"
           state="loading"
           skeleton={
