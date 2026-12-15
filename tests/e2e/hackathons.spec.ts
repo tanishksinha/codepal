@@ -289,6 +289,13 @@ test.describe("Phase 4 Hackathon & Opportunity Tracker E2E", () => {
       expect(tBox).not.toBeNull();
       if (!hBox || !tBox) return;
 
+      const moveResponse = page.waitForResponse(
+        (res) =>
+          res.request().method() === "POST" &&
+          new URL(res.url()).pathname === "/hackathons" &&
+          res.status() === 200,
+      );
+
       await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + hBox.height / 2);
       await page.mouse.down();
       await page.mouse.move(hBox.x + hBox.width / 2 + 12, hBox.y + hBox.height / 2, { steps: 3 });
@@ -299,6 +306,7 @@ test.describe("Phase 4 Hackathon & Opportunity Tracker E2E", () => {
         "Cockpit Cup 2026",
         { timeout: 10_000 },
       );
+      await moveResponse;
     }
 
     await mouseDragCardToColumn("registered");
@@ -326,12 +334,19 @@ test.describe("Phase 4 Hackathon & Opportunity Tracker E2E", () => {
     await expect(page.getByTestId("board-column-registered")).toContainText("Cockpit Cup 2026");
     await page.keyboard.press("ArrowLeft");
     await expect(page.getByTestId("board-column-saved")).toContainText("Cockpit Cup 2026");
+    const dropSavedResponse = page.waitForResponse(
+      (res) =>
+        res.request().method() === "POST" &&
+        new URL(res.url()).pathname === "/hackathons" &&
+        res.status() === 200,
+    );
     await page.keyboard.press("Space");
     await expect(page.getByTestId(`hackathon-card-${cardId}`)).toHaveAttribute(
       "data-card-status",
       "saved",
     );
-    await page.waitForTimeout(200);
+    await dropSavedResponse;
+    await page.waitForTimeout(150);
 
     // Move back forward across all 4 columns by keyboard
     await page.getByTestId(`drag-handle-${cardId}`).focus();
@@ -346,12 +361,18 @@ test.describe("Phase 4 Hackathon & Opportunity Tracker E2E", () => {
     await expect(page.getByTestId("board-column-building")).toContainText("Cockpit Cup 2026");
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("board-column-submitted")).toContainText("Cockpit Cup 2026");
+    const dropSubmittedResponse = page.waitForResponse(
+      (res) =>
+        res.request().method() === "POST" &&
+        new URL(res.url()).pathname === "/hackathons" &&
+        res.status() === 200,
+    );
     await page.keyboard.press("Space");
     await expect(page.getByTestId(`hackathon-card-${cardId}`)).toHaveAttribute(
       "data-card-status",
       "submitted",
     );
-    await page.waitForTimeout(300);
+    await dropSubmittedResponse;
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(page.getByTestId("board-column-submitted")).toContainText("Cockpit Cup 2026");
