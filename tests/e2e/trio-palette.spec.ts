@@ -282,17 +282,28 @@ test.describe("Phase 2 Daily Trio & Command Palette E2E", () => {
     });
 
     await redis.del(`sync:cooldown:${userId}`);
+    const beforeTrioSync = (await (await page.request.get("/api/sync")).json()) as {
+      lastSyncedAt?: string | null;
+    };
+    const trioSyncPost = page.waitForResponse(
+      (res) => res.url().endsWith("/api/sync") && res.request().method() === "POST",
+    );
     await page.getByRole("button", { name: "Sync now" }).click();
+    expect((await trioSyncPost).status()).toBe(202);
     await expect
       .poll(
         async () => {
           const res = await page.request.get("/api/sync");
-          const data = (await res.json()) as { status?: string };
-          return data.status;
+          const data = (await res.json()) as { status?: string; lastSyncedAt?: string | null };
+          return (
+            data.status === "idle" &&
+            data.lastSyncedAt !== null &&
+            data.lastSyncedAt !== beforeTrioSync.lastSyncedAt
+          );
         },
         { timeout: 30_000, intervals: [1500, 2000] },
       )
-      .toBe("idle");
+      .toBe(true);
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(page.getByTestId("trio-progress-count")).toHaveText("3/3 done");

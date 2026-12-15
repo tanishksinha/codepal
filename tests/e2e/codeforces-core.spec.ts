@@ -255,17 +255,28 @@ test.describe("Phase 1 Codeforces Core E2E (local Supabase + Redis + fixture CF)
       10,
     );
     await redis.del(`sync:cooldown:${userId}`);
+    const beforeSecondSync = (await (await page.request.get("/api/sync")).json()) as {
+      lastSyncedAt?: string | null;
+    };
+    const secondSyncPost = page.waitForResponse(
+      (res) => res.url().endsWith("/api/sync") && res.request().method() === "POST",
+    );
     await page.getByRole("button", { name: "Sync now" }).click();
+    expect((await secondSyncPost).status()).toBe(202);
     await expect
       .poll(
         async () => {
           const res = await page.request.get("/api/sync");
-          const data = (await res.json()) as { status?: string };
-          return data.status;
+          const data = (await res.json()) as { status?: string; lastSyncedAt?: string | null };
+          return (
+            data.status === "idle" &&
+            data.lastSyncedAt !== null &&
+            data.lastSyncedAt !== beforeSecondSync.lastSyncedAt
+          );
         },
         { timeout: 30_000, intervals: [1500, 2000] },
       )
-      .toBe("idle");
+      .toBe(true);
     await page.reload();
     const countAfterSecondSync = Number.parseInt(
       (await page.getByTestId("upsolve-count").textContent()) ?? "0",
@@ -280,17 +291,28 @@ test.describe("Phase 1 Codeforces Core E2E (local Supabase + Redis + fixture CF)
       body: JSON.stringify({ contestId: 2279, index: "B", name: "Round 2279 B" }),
     });
     await redis.del(`sync:cooldown:${userId}`);
+    const beforeAutoSolveSync = (await (await page.request.get("/api/sync")).json()) as {
+      lastSyncedAt?: string | null;
+    };
+    const autoSolvePost = page.waitForResponse(
+      (res) => res.url().endsWith("/api/sync") && res.request().method() === "POST",
+    );
     await page.getByRole("button", { name: "Sync now" }).click();
+    expect((await autoSolvePost).status()).toBe(202);
     await expect
       .poll(
         async () => {
           const res = await page.request.get("/api/sync");
-          const data = (await res.json()) as { status?: string };
-          return data.status;
+          const data = (await res.json()) as { status?: string; lastSyncedAt?: string | null };
+          return (
+            data.status === "idle" &&
+            data.lastSyncedAt !== null &&
+            data.lastSyncedAt !== beforeAutoSolveSync.lastSyncedAt
+          );
         },
         { timeout: 30_000, intervals: [1500, 2000] },
       )
-      .toBe("idle");
+      .toBe(true);
     await page.reload();
     await expect(page.getByTestId("upsolve-row-2279-B")).not.toBeVisible();
 

@@ -3,15 +3,11 @@ import { z } from "zod";
 import { getClientEnv } from "@/env/client";
 import { isSameOriginRequest } from "@/lib/auth/redirect";
 import { getCfSyncState } from "@/lib/db/queries";
-import {
-  CF_CACHE_TTL_SECONDS,
-  getCodeforcesCacheStore,
-  isSharedCacheFresh,
-} from "@/lib/integrations/codeforces/server";
+import { getCodeforcesCacheStore } from "@/lib/integrations/codeforces/server";
 import { checkRouteRateLimit } from "@/lib/net/ratelimit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { runCodeforcesSyncSlice } from "@/lib/sync/runner";
+import { acquireCodeforcesSyncLease, runCodeforcesSyncSlice } from "@/lib/sync/runner";
 import { formatSyncProgressLine, parseSyncCursor } from "@/lib/sync/state-machine";
 
 export const maxDuration = 60;
@@ -45,14 +41,18 @@ export async function GET(request: NextRequest) {
   const syncState = await getCfSyncState(supabase, user.id);
   const cursor = parseSyncCursor(syncState?.cursor);
 
-  // If a previous slice timed out or released its lease while still running, kick off the next slice.
+  // If a previous slice timed out or released its lease while still running,
+  // synchronously acquire the next lease before kicking off the slice in after().
   if (syncState?.status === "running") {
     const leaseExpired =
       !syncState.leaseUntil || new Date(syncState.leaseUntil).getTime() <= Date.now();
     if (leaseExpired) {
-      after(async () => {
-        await runCodeforcesSyncSlice(user.id);
-      });
+      const resumedLease = await acquireCodeforcesSyncLease(user.id, { force: false });
+      if (resumedLease.outcome === "acquired") {
+        after(async () => {
+          await runCodeforcesSyncSlice(user.id, { preacquiredLease: resumedLease });
+        });
+      }
     }
   }
 
@@ -122,9 +122,9 @@ export async function POST(request: NextRequest) {
     .update({ last_active_at: new Date().toISOString() })
     .eq("id", user.id);
 
+  const cooldownKey = `sync:cooldown:${user.id}`;
+  const cache = getCodeforcesCacheStore();
   if (mode === "manual") {
-    const cooldownKey = `sync:cooldown:${user.id}`;
-    const cache = getCodeforcesCacheStore();
     try {
       const existing = await cache.get(cooldownKey);
       if (existing) {
@@ -138,37 +138,51 @@ export async function POST(request: NextRequest) {
           },
         );
       }
+    } catch {
+      // If Redis is momentarily unreachable, proceed rather than blocking manual sync.
+    }
+  }
+
+  // Acquire the sync lease and persist status='running' synchronously before returning 202
+  // so an immediate GET /api/sync never observes stale 'idle' before after() starts (D-020).
+  const lease = await acquireCodeforcesSyncLease(user.id, { force: mode === "manual" });
+
+  if (lease.outcome === "skipped_fresh") {
+    return NextResponse.json({
+      accepted: false,
+      status: "fresh",
+      lastSyncedAt: lease.lastSyncedAt,
+    });
+  }
+
+  if (lease.outcome === "skipped_locked") {
+    return NextResponse.json({ accepted: true, status: "running" }, { status: 202 });
+  }
+
+  if (lease.outcome === "error") {
+    return NextResponse.json(
+      { error: lease.errorCode },
+      { status: lease.errorCode === "profile_not_found" ? 404 : 500 },
+    );
+  }
+
+  if (mode === "manual") {
+    try {
       await cache.set(
         cooldownKey,
         String(Date.now() + MANUAL_COOLDOWN_SECONDS * 1000),
         MANUAL_COOLDOWN_SECONDS,
       );
     } catch {
-      // If Redis is momentarily unreachable, proceed rather than blocking manual sync.
-    }
-  } else {
-    // Lazy sync: skip cleanly if both user submissions and contests are fresh.
-    const syncState = await getCfSyncState(supabase, user.id);
-    if (
-      syncState &&
-      syncState.status !== "running" &&
-      syncState.lastSyncedAt &&
-      Date.now() - new Date(syncState.lastSyncedAt).getTime() <
-        CF_CACHE_TTL_SECONDS.userStatus * 1000
-    ) {
-      const contestsFresh = await isSharedCacheFresh("contests", CF_CACHE_TTL_SECONDS.contestList);
-      if (contestsFresh) {
-        return NextResponse.json({
-          accepted: false,
-          status: "fresh",
-          lastSyncedAt: syncState.lastSyncedAt,
-        });
-      }
+      // If Redis is momentarily unreachable, proceed rather than failing an acquired sync.
     }
   }
 
   after(async () => {
-    await runCodeforcesSyncSlice(user.id, { force: mode === "manual" });
+    await runCodeforcesSyncSlice(user.id, {
+      force: mode === "manual",
+      preacquiredLease: lease,
+    });
   });
 
   return NextResponse.json({ accepted: true, status: "running" }, { status: 202 });
