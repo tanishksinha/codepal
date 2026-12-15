@@ -23,7 +23,7 @@ const EPHEMERAL_VAPID = generateVAPIDKeys();
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: /(codeforces-core|trio-palette|reminders)\.spec\.ts/,
+  testMatch: /(codeforces-core|trio-palette|reminders|hackathons)\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
