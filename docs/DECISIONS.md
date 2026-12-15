@@ -191,3 +191,8 @@ This log records engineering and product decisions made where the spec left room
 
 - **Context:** SPEC §8.4 requires fractional-index ordering for Kanban drag-and-drop and a sanitized Markdown preview for card notes (SPEC §14).
 - **Decision:** Wrap the `fractional-indexing` package in `src/lib/hackathons/fractional-index.ts` (matching Postgres `COLLATE "C"` ordering, tested including reordering after deletes) and render Markdown notes via a pure AST-to-React renderer (`src/lib/hackathons/markdown.ts` + `MarkdownPreview`) with zero `dangerouslySetInnerHTML`, strict `http:`/`https:`/`mailto:` link allowlisting, and `rel="noopener noreferrer nofollow"` on all external links.
+
+## D-034: `/today` JS Budget Headroom (~9.6 KB) & CI Gate (Phase 4)
+
+- **Context:** Adding server-fetched hackathon deadlines and `DeadlineCountdownChip` to `/today`'s Up next rail increased initial `/today` JavaScript from `188.65 KB` (D-018) to **190.38 KB gzipped**, leaving **~9.6 KB** of headroom (`200 - 190.38 = 9.62 KB`) below SPEC §14's 200 KB cap.
+- **Decision:** Enforce the 200 KB gzipped budget and a forbidden-module check (blocking `@dnd-kit`, `card-drawer`, `hackathon-board`, and `archive-drawer` from `/today`) in CI via `pnpm check:budget` (`scripts/check-today-budget.mjs`), alongside runtime verification in Playwright. Because only ~9.6 KB of headroom remains, **Phase 5's builder heatmap on `/today` must be server-rendered (HTML/SVG in an RSC) or lazy-loaded (`next/dynamic`)** — never eagerly bundled on the client.
