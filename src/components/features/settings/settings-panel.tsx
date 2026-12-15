@@ -121,7 +121,8 @@ export function SettingsPanel({
         <div className="space-y-3">
           <p className="text-xs text-muted">
             Your personal <code className="font-mono text-text">.ics</code> feed includes upcoming
-            contests you have not muted. Rotating the token immediately revokes the previous URL.
+            contests you have not muted and open deadlines from your active hackathon cards.
+            Rotating the token immediately revokes the previous URL.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="settings-ics-feed" className="sr-only">

@@ -451,6 +451,12 @@ export interface PalettePayload {
     tags: string[];
     completed: boolean;
   }>;
+  hackathonCards: Array<{
+    id: string;
+    title: string;
+    status: string;
+    mode: string;
+  }>;
 }
 
 export async function getPalettePayload(
@@ -461,16 +467,24 @@ export async function getPalettePayload(
 ): Promise<PalettePayload> {
   const day = getLocalDayString(now, timezone);
 
-  const [{ data: profile }, contests, upsolveItems, { data: trioRows }] = await Promise.all([
-    supabase.from("profiles").select("show_trio_tags").eq("id", userId).maybeSingle(),
-    getUpcomingContests(supabase),
-    getUpsolveItemsView(supabase, userId, now),
-    supabase
-      .from("daily_trio")
-      .select("day, slot, problem_ref, swapped, completed_at")
-      .eq("user_id", userId)
-      .eq("day", day),
-  ]);
+  const [{ data: profile }, contests, upsolveItems, { data: trioRows }, { data: cardRows }] =
+    await Promise.all([
+      supabase.from("profiles").select("show_trio_tags").eq("id", userId).maybeSingle(),
+      getUpcomingContests(supabase),
+      getUpsolveItemsView(supabase, userId, now),
+      supabase
+        .from("daily_trio")
+        .select("day, slot, problem_ref, swapped, completed_at")
+        .eq("user_id", userId)
+        .eq("day", day),
+      supabase
+        .from("hackathon_cards")
+        .select("id, title, status, mode")
+        .eq("user_id", userId)
+        .neq("status", "archived")
+        .order("updated_at", { ascending: false })
+        .limit(50),
+    ]);
 
   const showTrioTags = profile?.show_trio_tags ?? false;
   const parsedTrio = parseTrioRows(trioRows ?? []);
@@ -519,6 +533,12 @@ export async function getPalettePayload(
       tags: u.tags,
     })),
     trioItems,
+    hackathonCards: (cardRows ?? []).map((c) => ({
+      id: c.id,
+      title: c.title,
+      status: c.status,
+      mode: c.mode,
+    })),
   };
 }
 
