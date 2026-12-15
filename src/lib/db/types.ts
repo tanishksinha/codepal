@@ -1,4 +1,4 @@
-﻿export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   public: {
@@ -108,6 +108,31 @@ export type Database = {
           updated_at?: string;
           user_id?: string;
           verdict?: string | null;
+        };
+        Relationships: [];
+      };
+      contest_reminders: {
+        Row: {
+          contest_id: number;
+          created_at: string;
+          enabled: boolean;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          contest_id: number;
+          created_at?: string;
+          enabled?: boolean;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          contest_id?: number;
+          created_at?: string;
+          enabled?: boolean;
+          updated_at?: string;
+          user_id?: string;
         };
         Relationships: [];
       };
@@ -226,6 +251,149 @@ export type Database = {
           created_at?: string;
           rotated_at?: string;
           token?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      notification_channels: {
+        Row: {
+          config: NonNullable<Json>;
+          created_at: string;
+          disabled_reason: string | null;
+          enabled: boolean;
+          failure_count: number;
+          hint: string;
+          id: string;
+          last_success_at: string | null;
+          type: string;
+          updated_at: string;
+          user_id: string;
+          verified_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          config: NonNullable<Json>;
+          created_at?: string;
+          disabled_reason?: string | null;
+          enabled?: boolean;
+          failure_count?: number;
+          hint?: string;
+          id?: string;
+          last_success_at?: string | null;
+          type: string;
+          updated_at?: string;
+          user_id: string;
+          verified_at?: string | null;
+        };
+        Update: {
+          config?: NonNullable<Json>;
+          created_at?: string;
+          disabled_reason?: string | null;
+          enabled?: boolean;
+          failure_count?: number;
+          hint?: string;
+          id?: string;
+          last_success_at?: string | null;
+          type?: string;
+          updated_at?: string;
+          user_id?: string;
+          verified_at?: string | null;
+        };
+        Relationships: [];
+      };
+      notification_outbox: {
+        Row: {
+          attempts: number;
+          channel_id: string;
+          created_at: string;
+          dedupe_key: string;
+          id: string;
+          kind: string;
+          last_error: string | null;
+          locked_until: string | null;
+          next_attempt_at: string | null;
+          payload: NonNullable<Json>;
+          send_at: string;
+          sent_at: string | null;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          channel_id: string;
+          created_at?: string;
+          dedupe_key: string;
+          id?: string;
+          kind: string;
+          last_error?: string | null;
+          locked_until?: string | null;
+          next_attempt_at?: string | null;
+          payload: NonNullable<Json>;
+          send_at: string;
+          sent_at?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          attempts?: number;
+          channel_id?: string;
+          created_at?: string;
+          dedupe_key?: string;
+          id?: string;
+          kind?: string;
+          last_error?: string | null;
+          locked_until?: string | null;
+          next_attempt_at?: string | null;
+          payload?: NonNullable<Json>;
+          send_at?: string;
+          sent_at?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notification_outbox_channel_id_fkey";
+            columns: ["channel_id"];
+            isOneToOne: false;
+            referencedRelation: "notification_channels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notification_prefs: {
+        Row: {
+          contest_minutes_before: number[];
+          contest_reminders_enabled: boolean;
+          created_at: string;
+          daily_nudge_time: string | null;
+          quiet_end: string | null;
+          quiet_start: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          contest_minutes_before?: number[];
+          contest_reminders_enabled?: boolean;
+          created_at?: string;
+          daily_nudge_time?: string | null;
+          quiet_end?: string | null;
+          quiet_start?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          contest_minutes_before?: number[];
+          contest_reminders_enabled?: boolean;
+          created_at?: string;
+          daily_nudge_time?: string | null;
+          quiet_end?: string | null;
+          quiet_start?: string | null;
           updated_at?: string;
           user_id?: string;
         };
@@ -389,7 +557,34 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      claim_due_notifications: {
+        Args: { p_lease?: string; p_limit?: number };
+        Returns: {
+          attempts: number;
+          channel_id: string;
+          created_at: string;
+          dedupe_key: string;
+          id: string;
+          kind: string;
+          last_error: string | null;
+          locked_until: string | null;
+          next_attempt_at: string | null;
+          payload: NonNullable<Json>;
+          send_at: string;
+          sent_at: string | null;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "notification_outbox";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      upsert_pending_outbox_rows: { Args: { p_rows: Json }; Returns: number };
+      valid_contest_offsets: { Args: { offsets: number[] }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;
