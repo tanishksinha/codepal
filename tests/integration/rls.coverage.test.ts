@@ -30,6 +30,32 @@ describe("public schema Row Level Security coverage", () => {
 
       const unprotected = result.rows.filter((r) => !r.rls_enabled || !r.rls_forced);
       expect(unprotected).toEqual([]);
+
+      // Ensure service_role always has explicit table privileges on every public table (D-019).
+      const privs = await client.query<{
+        table_name: string;
+        can_select: boolean;
+        can_insert: boolean;
+        can_update: boolean;
+        can_delete: boolean;
+      }>(`
+        select
+          c.relname as table_name,
+          has_table_privilege('service_role', c.oid, 'SELECT') as can_select,
+          has_table_privilege('service_role', c.oid, 'INSERT') as can_insert,
+          has_table_privilege('service_role', c.oid, 'UPDATE') as can_update,
+          has_table_privilege('service_role', c.oid, 'DELETE') as can_delete
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public'
+          and c.relkind = 'r'
+        order by c.relname;
+      `);
+
+      const missingServiceRole = privs.rows.filter(
+        (r) => !r.can_select || !r.can_insert || !r.can_update || !r.can_delete,
+      );
+      expect(missingServiceRole).toEqual([]);
     } finally {
       await client.end();
     }

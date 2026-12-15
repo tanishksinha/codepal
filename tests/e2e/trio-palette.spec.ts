@@ -388,7 +388,9 @@ test.describe("Phase 2 Daily Trio & Command Palette E2E", () => {
     await page.keyboard.press("Control+k");
     await page.getByTestId("command-palette-input").fill("rotate");
     await page.keyboard.press("Enter");
-    await expect(page.getByText(/Calendar feed token rotated/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Calendar feed token rotated", { exact: true })).toBeVisible({
+      timeout: 10_000,
+    });
 
     // Alias "hk" -> Hackathons, chord g then a -> Activity, g then t -> Today
     await page.keyboard.press("Control+k");
