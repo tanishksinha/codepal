@@ -159,3 +159,40 @@ This log records engineering and product decisions made where the spec left room
 
 - **Context:** SPEC §6 prefers Supabase `pg_cron` over GitHub Actions, and Vercel's current Hobby limit is 300 s under Fluid Compute (60 s legacy ceiling).
 - **Decision:** Keep `export const maxDuration = 60` on `/api/cron/[job]/route.ts` with a 45 s dispatcher budget; document `pg_cron` + `pg_net` reading `CRON_SECRET` from Supabase Vault with `timeout_milliseconds := 55000` in `docs/SETUP.md`; and gate scheduled runs in `.github/workflows/cron.yml` (`*/5` reminders, `*/30` cf-sync) behind repository variable `CRON_FALLBACK == 'true'` at job level so zero GitHub Actions minutes are consumed while `pg_cron` is active.
+
+---
+
+## D-028: Unfurl Image Metadata Without Third-Party Browser Rendering (Phase 4)
+
+- **Context:** SPEC §8.4 states `/api/unfurl` returns `title`, `description`, and `image`, while SPEC §14 enforces a strict Content-Security-Policy (`img-src` allows only known avatar origins, never wildcard `https:`). Rendering arbitrary third-party OpenGraph image URLs in the browser would either weaken CSP or trigger CSP violations and leak client referrers/IPs to untrusted hosts.
+- **Decision:** `/api/unfurl` extracts and returns `image` (resolved HTTP(S) URL or `null`) in its JSON response, while the UI never renders third-party `<img>` elements from unfurled pages—displaying the verified source badge, title, description, and URL instead.
+
+## D-029: Production Startup Guard for Test-Only Integration Overrides (Phase 4)
+
+- **Context:** Local unit/integration tests may point `UNFURL_ALLOW_ORIGIN`, `CTFTIME_API_BASE`, or `DEVPOST_API_BASE` at local fixture servers, which must never be active in deployed environments.
+- **Decision:** `parseServerEnv` throws immediately at startup if `UNFURL_ALLOW_ORIGIN`, `CTFTIME_API_BASE`, or `DEVPOST_API_BASE` is set whenever `NODE_ENV=production` or `VERCEL_ENV` is set, enforced by `tests/unit/env.test.ts`.
+
+## D-030: DNS-Pinned SSRF Fetcher & Decoded 1 MB Cap (Phase 4)
+
+- **Context:** Naive `fetch()` wrappers are vulnerable to DNS rebinding, redirect hops to link-local metadata endpoints (`169.254.169.254`), non-standard port probing, and gzip-bomb expansion past 1 MB.
+- **Decision:** `src/lib/net/ssrf.ts` allows only `http:`/`https:` on ports `80` and `443`, blocks all non-global IPv4/IPv6 ranges and local hostnames, resolves all A/AAAA records and pins the socket directly to the validated IP, re-validates every manual redirect hop (max 5), sends zero `Cookie`/`Authorization` headers, accepts only `text/html`, enforces a 5-second total deadline, and applies the 1 MB (`1_048_576`-byte) cap to **decoded** bytes after decompression.
+
+## D-031: Optional Devpost Adapter Behind Feature Flag (Phase 4)
+
+- **Context:** SPEC §5 treats Devpost as an optional, best-effort source behind a feature flag (`FEATURE_OPPORTUNITIES_DEVPOST`, default `false`).
+- **Decision:** Verified `https://devpost.com/robots.txt` permits crawling (`Disallow:` empty) and `https://devpost.com/api/hackathons` returns clean JSON without scraping HTML. Implemented `src/lib/integrations/devpost/client.ts` behind `FEATURE_OPPORTUNITIES_DEVPOST=true` (off by default), checking `robots.txt`, enforcing 1 req / 5 s, stripping HTML from `prize_amount`, never inventing timestamps, and isolating any failure into a per-source `"source unavailable"` indicator so CTFtime is never blocked. Also wrapped `syncSharedOpportunities(false)` in `workers/cf-sync.ts` in `try/catch` so opportunities refresh can never fail `cf-sync`.
+
+## D-032: Deadline Reminder Dedupe Key Includes Target Timestamp (Phase 4)
+
+- **Context:** Hackathon deadlines are frequently edited or extended after initial creation (sometimes even after an earlier `72 h` reminder has already been sent).
+- **Decision:** Encode the deadline's due timestamp in the outbox key (`deadline:<deadlineId>:<dueEpochSec>:<hoursBefore>h:<userId>:<channelId>`). Re-running with the same `due_at` produces identical keys (zero duplicates via `upsert_pending_outbox_rows`); editing `due_at` deletes stale `pending` rows via `reconcileUserDeadlineOutbox()` and inserts fresh `pending` rows for the new due date without duplicating rows or losing reminders after an extension.
+
+## D-033: Fractional Indexing Package & Pure Safe Markdown Renderer (Phase 4)
+
+- **Context:** SPEC §8.4 requires fractional-index ordering for Kanban drag-and-drop and a sanitized Markdown preview for card notes (SPEC §14).
+- **Decision:** Wrap the `fractional-indexing` package in `src/lib/hackathons/fractional-index.ts` (matching Postgres `COLLATE "C"` ordering, tested including reordering after deletes) and render Markdown notes via a pure AST-to-React renderer (`src/lib/hackathons/markdown.ts` + `MarkdownPreview`) with zero `dangerouslySetInnerHTML`, strict `http:`/`https:`/`mailto:` link allowlisting, and `rel="noopener noreferrer nofollow"` on all external links.
+
+## D-034: `/today` JS Budget Headroom (~9.6 KB) & CI Gate (Phase 4)
+
+- **Context:** Adding server-fetched hackathon deadlines and `DeadlineCountdownChip` to `/today`'s Up next rail increased initial `/today` JavaScript from `188.65 KB` (D-018) to **190.38 KB gzipped**, leaving **~9.6 KB** of headroom (`200 - 190.38 = 9.62 KB`) below SPEC §14's 200 KB cap.
+- **Decision:** Enforce the 200 KB gzipped budget and a forbidden-module check (blocking `@dnd-kit`, `card-drawer`, `hackathon-board`, and `archive-drawer` from `/today`) in CI via `pnpm check:budget` (`scripts/check-today-budget.mjs`), alongside runtime verification in Playwright. Because only ~9.6 KB of headroom remains, **Phase 5's builder heatmap on `/today` must be server-rendered (HTML/SVG in an RSC) or lazy-loaded (`next/dynamic`)** — never eagerly bundled on the client.

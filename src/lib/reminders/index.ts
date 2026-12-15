@@ -19,9 +19,21 @@ export interface ReminderContestInfo {
   startTime: string | null;
 }
 
+export interface ReminderDeadlineInfo {
+  id: string;
+  cardId: string;
+  cardTitle: string;
+  cardUrl: string | null;
+  label: string;
+  dueAt: string;
+  done: boolean;
+}
+
 export interface ReminderPrefsInfo {
   contestRemindersEnabled: boolean;
   contestMinutesBefore: readonly number[];
+  deadlineRemindersEnabled?: boolean;
+  deadlineHoursBefore?: readonly number[];
   dailyNudgeTime: string | null;
   quietStart: string | null;
   quietEnd: string | null;
@@ -32,7 +44,10 @@ export interface ReminderPayload {
   body: string;
   url: string;
   contestId?: number;
+  deadlineId?: string;
+  cardId?: string;
   minutesBefore?: number;
+  hoursBefore?: number;
 }
 
 export interface PlannedOutboxRow {
@@ -265,8 +280,93 @@ export function planUpsolveNudge(input: {
   }));
 }
 
+export function renderDeadlineReminder(input: {
+  deadline: ReminderDeadlineInfo;
+  hoursBefore: number;
+  timezone: string;
+  siteUrl: string;
+}): ReminderPayload {
+  const { deadline, hoursBefore, timezone, siteUrl } = input;
+  const dueDate = new Date(deadline.dueAt);
+  const clock = getLocalClockParts(dueDate, timezone);
+  const cleanBase = siteUrl.replace(/\/+$/, "");
+  const fallbackUrl = `${cleanBase}/hackathons?card=${encodeURIComponent(deadline.cardId)}`;
+  const url = deadline.cardUrl || fallbackUrl;
+
+  return {
+    title: `${deadline.cardTitle}: ${deadline.label} in ${String(hoursBefore)} h`,
+    body: `${deadline.cardTitle} — ${deadline.label} is due in ${String(hoursBefore)} h (${clock.hhmm} ${clock.tzLabel}). Open: ${url}`,
+    url,
+    deadlineId: deadline.id,
+    cardId: deadline.cardId,
+    hoursBefore,
+  };
+}
+
+export function planDeadlineReminders(input: {
+  userId: string;
+  deadlines: readonly ReminderDeadlineInfo[];
+  prefs: ReminderPrefsInfo;
+  channels: readonly ReminderChannelInfo[];
+  now: Date;
+  timezone: string;
+  siteUrl: string;
+}): PlannedOutboxRow[] {
+  const { userId, deadlines, prefs, channels, now, timezone, siteUrl } = input;
+  if (prefs.deadlineRemindersEnabled === false) return [];
+
+  const activeChannels = channels.filter((c) => c.enabled && c.verifiedAt !== null);
+  if (activeChannels.length === 0) return [];
+
+  const rawOffsets = prefs.deadlineHoursBefore ?? REMINDER_CONFIG.defaultDeadlineOffsetsHours;
+  const uniqueOffsets = [...new Set(rawOffsets)]
+    .filter((h) => Number.isInteger(h) && h >= 1 && h <= REMINDER_CONFIG.maxDeadlineOffsetHours)
+    .sort((a, b) => b - a);
+  if (uniqueOffsets.length === 0) return [];
+
+  const nowMs = now.getTime();
+  const minSendMs = nowMs - REMINDER_CONFIG.deadlineStaleDropMinutes * 60_000;
+  const maxSendMs = nowMs + REMINDER_CONFIG.deadlineHorizonHours * 3_600_000;
+
+  const rows: PlannedOutboxRow[] = [];
+
+  for (const deadline of deadlines) {
+    if (deadline.done) continue;
+    const dueMs = new Date(deadline.dueAt).getTime();
+    if (!Number.isFinite(dueMs) || dueMs <= nowMs) continue;
+    const dueEpochSec = Math.floor(dueMs / 1000);
+
+    for (const hoursBefore of uniqueOffsets) {
+      const sendMs = dueMs - hoursBefore * 3_600_000;
+      if (sendMs < minSendMs || sendMs > maxSendMs) continue;
+
+      const sendAt = new Date(sendMs);
+      if (isInQuietHours(sendAt, prefs.quietStart, prefs.quietEnd, timezone)) continue;
+
+      const payload = renderDeadlineReminder({ deadline, hoursBefore, timezone, siteUrl });
+
+      for (const channel of activeChannels) {
+        rows.push({
+          userId,
+          channelId: channel.id,
+          dedupeKey: `deadline:${deadline.id}:${String(dueEpochSec)}:${String(hoursBefore)}h:${userId}:${channel.id}`,
+          kind: "deadline",
+          payload,
+          sendAt,
+        });
+      }
+    }
+  }
+
+  return rows;
+}
+
 export type DispatchDecision =
-  { action: "send" } | { action: "drop"; reason: "stale_contest_reminder" | "stale_upsolve_nudge" };
+  | { action: "send" }
+  | {
+      action: "drop";
+      reason: "stale_contest_reminder" | "stale_deadline_reminder" | "stale_upsolve_nudge";
+    };
 
 export function decideDispatch(
   row: { kind: ReminderKind; sendAt: Date; attempts: number },
@@ -275,6 +375,9 @@ export function decideDispatch(
   const latenessMs = now.getTime() - row.sendAt.getTime();
   if (row.kind === "contest" && latenessMs > REMINDER_CONFIG.contestStaleDropMinutes * 60_000) {
     return { action: "drop", reason: "stale_contest_reminder" };
+  }
+  if (row.kind === "deadline" && latenessMs > REMINDER_CONFIG.deadlineStaleDropMinutes * 60_000) {
+    return { action: "drop", reason: "stale_deadline_reminder" };
   }
   if (
     row.kind === "upsolve_nudge" &&

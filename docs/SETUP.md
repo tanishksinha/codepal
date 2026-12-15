@@ -234,8 +234,9 @@ pnpm lint               # ESLint strict check (no Docker required)
 pnpm format:check       # Prettier check (no Docker required)
 pnpm test               # Unit & component tests (no Docker required)
 pnpm build              # Production Next.js build (no Docker required)
+pnpm check:budget       # Fail if /today initial JS exceeds 200 KB gzipped
 pnpm test:e2e           # Phase 0 Playwright E2E + axe suite (no Docker required)
-pnpm test:e2e:cf        # Phase 1–3 Playwright E2E + axe suites (requires local Supabase + Redis)
+pnpm test:e2e:cf        # Phase 1–4 Playwright E2E + axe suites (requires local Supabase + Redis)
 pnpm test:integration   # RLS, SKIP LOCKED & Redis Lua integration tests (requires Docker)
 pnpm db:seed            # Re-seed cses_problems from supabase/seed/cses_problems.json
 pnpm vapid:generate     # Generate Web Push VAPID keypair

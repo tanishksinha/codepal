@@ -6,6 +6,7 @@ import { ArrowRight, CalendarPlus, Check, Clock, Download, ExternalLink } from "
 import Link from "next/link";
 import { markUpsolveSolved, snoozeUpsolveItem } from "@/app/actions/upsolve";
 import { CountdownChip } from "@/components/features/contests/countdown-chip";
+import { DeadlineCountdownChip } from "@/components/features/hackathons/deadline-countdown-chip";
 import { DailyTrioPanel } from "@/components/features/today/daily-trio-panel";
 import { useSyncStatus } from "@/components/providers/sync-provider";
 import { UPSOLVE_QUERY_KEY } from "@/lib/query-keys";
@@ -19,12 +20,15 @@ import {
   formatLocalStartTime,
   getVerdictChip,
 } from "@/lib/contests/format";
+import type { UpcomingDeadlineView } from "@/lib/db/hackathons";
 import type { UpcomingContestRow, UpsolveItemView } from "@/lib/db/queries";
 import type { DailyTrioBundle } from "@/lib/db/trio";
+import { formatDeadlineLocal } from "@/lib/hackathons/deadlines";
 import { buildGoogleCalendarUrl } from "@/lib/ics";
 
 export interface TodayDashboardProps {
   contests: UpcomingContestRow[];
+  upcomingDeadlines: UpcomingDeadlineView[];
   initialUpsolveItems: UpsolveItemView[];
   initialTrio: DailyTrioBundle;
   timezone: string;
@@ -55,6 +59,7 @@ function formatNextSyncClock(lastSyncedAt: string | null, timezone: string): str
 
 export function TodayDashboard({
   contests,
+  upcomingDeadlines,
   initialUpsolveItems,
   initialTrio,
   timezone,
@@ -351,7 +356,7 @@ export function TodayDashboard({
           </Panel>
         </div>
 
-        {/* Right rail: Up next (contests only in Phase 1) */}
+        {/* Right rail: Up next (contests + nearest 3 hackathon deadlines) */}
         <aside aria-label="Up next" className="space-y-4">
           <Panel
             title="Up next"
@@ -388,6 +393,48 @@ export function TodayDashboard({
                       {formatLocalStartTime(contest.startTime, timezone)}
                     </span>
                     <CountdownChip startTimeIso={contest.startTime} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+
+          <Panel
+            title="Hackathon deadlines"
+            data-testid="today-up-next-deadlines"
+            state={upcomingDeadlines.length === 0 ? "empty" : "ready"}
+            action={
+              <Link
+                href="/hackathons"
+                className="inline-flex items-center gap-1 font-mono text-xs text-accent hover:underline"
+              >
+                <span>Board</span>
+                <ArrowRight aria-hidden="true" className="size-3" />
+              </Link>
+            }
+            empty={{ message: "No open hackathon deadlines. Add a card on the board." }}
+          >
+            <ul className="space-y-2.5">
+              {upcomingDeadlines.map((dl) => (
+                <li
+                  key={dl.id}
+                  data-testid={`today-deadline-${dl.id}`}
+                  className="space-y-2 rounded-md border border-border bg-surface-2 p-3"
+                >
+                  <div className="space-y-0.5">
+                    <Link
+                      href={`/hackathons?card=${encodeURIComponent(dl.cardId)}`}
+                      className="block text-sm font-medium text-text hover:text-accent"
+                    >
+                      {dl.cardTitle}
+                    </Link>
+                    <p className="font-mono text-xs text-muted">{dl.label}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-muted tabular">
+                      {formatDeadlineLocal(dl.dueAt, timezone)}
+                    </span>
+                    <DeadlineCountdownChip dueAtIso={dl.dueAt} />
                   </div>
                 </li>
               ))}

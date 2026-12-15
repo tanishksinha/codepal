@@ -9,11 +9,13 @@ import {
   decideDispatch,
   nextChannelState,
   planContestReminders,
+  planDeadlineReminders,
   planRetryAfterFailure,
   planUpsolveNudge,
   type PlannedOutboxRow,
   type ReminderChannelInfo,
   type ReminderContestInfo,
+  type ReminderDeadlineInfo,
   type ReminderPrefsInfo,
 } from "@/lib/reminders";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -86,24 +88,60 @@ export async function generateReminders(now: Date = new Date()): Promise<Generat
 
   const userIds = [...channelsByUser.keys()];
 
-  const [contestsRes, profilesRes, prefsRes, overridesRes, upsolveRes] = await Promise.all([
-    admin
-      .from("cf_contests")
-      .select("id, name, phase, start_time")
-      .eq("phase", "BEFORE")
-      .not("start_time", "is", null)
-      .order("start_time", { ascending: true })
-      .limit(50),
-    admin.from("profiles").select("id, timezone").in("id", userIds),
-    admin
-      .from("notification_prefs")
-      .select(
-        "user_id, contest_reminders_enabled, contest_minutes_before, daily_nudge_time, quiet_start, quiet_end",
-      )
-      .in("user_id", userIds),
-    admin.from("contest_reminders").select("user_id, contest_id, enabled").in("user_id", userIds),
-    admin.from("upsolve_items").select("user_id").in("user_id", userIds).eq("status", "pending"),
-  ]);
+  const [contestsRes, profilesRes, prefsRes, overridesRes, upsolveRes, cardsRes] =
+    await Promise.all([
+      admin
+        .from("cf_contests")
+        .select("id, name, phase, start_time")
+        .eq("phase", "BEFORE")
+        .not("start_time", "is", null)
+        .order("start_time", { ascending: true })
+        .limit(50),
+      admin.from("profiles").select("id, timezone").in("id", userIds),
+      admin
+        .from("notification_prefs")
+        .select(
+          "user_id, contest_reminders_enabled, contest_minutes_before, deadline_reminders_enabled, deadline_hours_before, daily_nudge_time, quiet_start, quiet_end",
+        )
+        .in("user_id", userIds),
+      admin.from("contest_reminders").select("user_id, contest_id, enabled").in("user_id", userIds),
+      admin.from("upsolve_items").select("user_id").in("user_id", userIds).eq("status", "pending"),
+      admin
+        .from("hackathon_cards")
+        .select("id, user_id, title, url")
+        .in("user_id", userIds)
+        .neq("status", "archived"),
+    ]);
+
+  const activeCards = cardsRes.data ?? [];
+  const cardMetaMap = new Map(
+    activeCards.map((c) => [c.id, { userId: c.user_id, title: c.title, url: c.url }]),
+  );
+  const deadlinesRes =
+    activeCards.length > 0
+      ? await admin
+          .from("card_deadlines")
+          .select("id, card_id, label, due_at, done")
+          .in("card_id", [...cardMetaMap.keys()])
+          .eq("done", false)
+      : { data: [] };
+
+  const deadlinesByUser = new Map<string, ReminderDeadlineInfo[]>();
+  for (const dl of deadlinesRes.data ?? []) {
+    const card = cardMetaMap.get(dl.card_id);
+    if (!card) continue;
+    const list = deadlinesByUser.get(card.userId) ?? [];
+    list.push({
+      id: dl.id,
+      cardId: dl.card_id,
+      cardTitle: card.title,
+      cardUrl: card.url,
+      label: dl.label,
+      dueAt: dl.due_at,
+      done: dl.done,
+    });
+    deadlinesByUser.set(card.userId, list);
+  }
 
   const contests: ReminderContestInfo[] = (contestsRes.data ?? []).map((c) => ({
     id: c.id,
@@ -119,6 +157,8 @@ export async function generateReminders(now: Date = new Date()): Promise<Generat
     prefsByUser.set(p.user_id, {
       contestRemindersEnabled: p.contest_reminders_enabled,
       contestMinutesBefore: p.contest_minutes_before,
+      deadlineRemindersEnabled: p.deadline_reminders_enabled,
+      deadlineHoursBefore: p.deadline_hours_before,
       dailyNudgeTime: p.daily_nudge_time,
       quietStart: p.quiet_start,
       quietEnd: p.quiet_end,
@@ -155,6 +195,17 @@ export async function generateReminders(now: Date = new Date()): Promise<Generat
       timezone,
     });
     allPlanned.push(...contestRows);
+
+    const deadlineRows = planDeadlineReminders({
+      userId,
+      deadlines: deadlinesByUser.get(userId) ?? [],
+      prefs,
+      channels,
+      now,
+      timezone,
+      siteUrl,
+    });
+    allPlanned.push(...deadlineRows);
 
     const pendingCount = pendingUpsolveByUser.get(userId) ?? 0;
     const nudgeRows = planUpsolveNudge({

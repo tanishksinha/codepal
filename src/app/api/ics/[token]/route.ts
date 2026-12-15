@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { buildContestsFeedIcs } from "@/lib/ics";
+import { buildPersonalFeedIcs, type IcsDeadline } from "@/lib/ics";
 import { checkRouteRateLimit } from "@/lib/net/ratelimit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -16,7 +16,7 @@ function getClientIp(request: NextRequest): string {
 
 /**
  * Personal calendar feed at /api/ics/[token] or /api/ics/[token].ics (SPEC section 8.1).
- * Looks up the 32-byte token server-side and returns upcoming contests with stable UIDs.
+ * Returns non-muted upcoming contests plus open deadlines of active hackathon cards with stable UIDs.
  */
 export async function GET(request: NextRequest, context: { params: Promise<{ token: string }> }) {
   const ip = getClientIp(request);
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const [contestsRes, prefsRes, overridesRes] = await Promise.all([
+  const [contestsRes, prefsRes, overridesRes, cardsRes] = await Promise.all([
     admin
       .from("cf_contests")
       .select("id, name, start_time, duration_seconds")
@@ -57,15 +57,50 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
       .eq("user_id", tokenRow.user_id)
       .maybeSingle(),
     admin.from("contest_reminders").select("contest_id, enabled").eq("user_id", tokenRow.user_id),
+    admin
+      .from("hackathon_cards")
+      .select("id, title, url")
+      .eq("user_id", tokenRow.user_id)
+      .neq("status", "archived"),
   ]);
+
+  const activeCards = cardsRes.data ?? [];
+  const cardMap = new Map(activeCards.map((c) => [c.id, { title: c.title, url: c.url }]));
+
+  const deadlinesRes =
+    activeCards.length > 0
+      ? await admin
+          .from("card_deadlines")
+          .select("id, card_id, kind, label, due_at")
+          .in("card_id", [...cardMap.keys()])
+          .eq("done", false)
+          .order("due_at", { ascending: true })
+          .limit(200)
+      : { data: [] };
+
+  const deadlines: IcsDeadline[] = (deadlinesRes.data ?? []).flatMap((d) => {
+    const parent = cardMap.get(d.card_id);
+    if (!parent) return [];
+    return [
+      {
+        id: d.id,
+        cardId: d.card_id,
+        cardTitle: parent.title,
+        cardUrl: parent.url,
+        kind: d.kind,
+        label: d.label,
+        dueAt: d.due_at,
+      },
+    ];
+  });
 
   const masterEnabled = prefsRes.data?.contest_reminders_enabled ?? true;
   const mutedIds = new Set(
     (overridesRes.data ?? []).filter((r) => !r.enabled).map((r) => r.contest_id),
   );
 
-  const feed = buildContestsFeedIcs(
-    masterEnabled
+  const feed = buildPersonalFeedIcs({
+    contests: masterEnabled
       ? (contestsRes.data ?? []).flatMap((c) =>
           c.start_time && !mutedIds.has(c.id)
             ? [
@@ -79,13 +114,14 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
             : [],
         )
       : [],
-  );
+    deadlines,
+  });
 
   return new NextResponse(feed, {
     status: 200,
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Cache-Control": "private, max-age=300",
+      "Cache-Control": "private, no-cache",
     },
   });
 }

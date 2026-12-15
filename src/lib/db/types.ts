@@ -3,6 +3,124 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      card_checklist: {
+        Row: {
+          card_id: string;
+          created_at: string;
+          done: boolean;
+          id: string;
+          position: number;
+          text: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          card_id: string;
+          created_at?: string;
+          done?: boolean;
+          id?: string;
+          position?: number;
+          text: string;
+          updated_at?: string;
+        };
+        Update: {
+          card_id?: string;
+          created_at?: string;
+          done?: boolean;
+          id?: string;
+          position?: number;
+          text?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "card_checklist_card_id_fkey";
+            columns: ["card_id"];
+            isOneToOne: false;
+            referencedRelation: "hackathon_cards";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      card_deadlines: {
+        Row: {
+          card_id: string;
+          created_at: string;
+          done: boolean;
+          due_at: string;
+          id: string;
+          kind: string;
+          label: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          card_id: string;
+          created_at?: string;
+          done?: boolean;
+          due_at: string;
+          id?: string;
+          kind: string;
+          label: string;
+          updated_at?: string;
+        };
+        Update: {
+          card_id?: string;
+          created_at?: string;
+          done?: boolean;
+          due_at?: string;
+          id?: string;
+          kind?: string;
+          label?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "card_deadlines_card_id_fkey";
+            columns: ["card_id"];
+            isOneToOne: false;
+            referencedRelation: "hackathon_cards";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      card_templates: {
+        Row: {
+          card_id: string;
+          created_at: string;
+          template_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          card_id: string;
+          created_at?: string;
+          template_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          card_id?: string;
+          created_at?: string;
+          template_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "card_templates_card_id_fkey";
+            columns: ["card_id"];
+            isOneToOne: false;
+            referencedRelation: "hackathon_cards";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "card_templates_template_id_fkey";
+            columns: ["template_id"];
+            isOneToOne: false;
+            referencedRelation: "templates";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       cf_contests: {
         Row: {
           created_at: string;
@@ -231,6 +349,78 @@ export type Database = {
         };
         Relationships: [];
       };
+      hackathon_cards: {
+        Row: {
+          created_at: string;
+          eligibility: string | null;
+          id: string;
+          location: string | null;
+          mode: string;
+          notes: string;
+          opportunity_id: string | null;
+          outcome: string | null;
+          position: string;
+          prize_text: string | null;
+          source: string;
+          source_url: string | null;
+          status: string;
+          team_notes: string;
+          title: string;
+          updated_at: string;
+          url: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          eligibility?: string | null;
+          id?: string;
+          location?: string | null;
+          mode?: string;
+          notes?: string;
+          opportunity_id?: string | null;
+          outcome?: string | null;
+          position: string;
+          prize_text?: string | null;
+          source?: string;
+          source_url?: string | null;
+          status?: string;
+          team_notes?: string;
+          title: string;
+          updated_at?: string;
+          url?: string | null;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          eligibility?: string | null;
+          id?: string;
+          location?: string | null;
+          mode?: string;
+          notes?: string;
+          opportunity_id?: string | null;
+          outcome?: string | null;
+          position?: string;
+          prize_text?: string | null;
+          source?: string;
+          source_url?: string | null;
+          status?: string;
+          team_notes?: string;
+          title?: string;
+          updated_at?: string;
+          url?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hackathon_cards_opportunity_id_fkey";
+            columns: ["opportunity_id"];
+            isOneToOne: false;
+            referencedRelation: "opportunities";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ics_tokens: {
         Row: {
           created_at: string;
@@ -371,6 +561,8 @@ export type Database = {
           contest_reminders_enabled: boolean;
           created_at: string;
           daily_nudge_time: string | null;
+          deadline_hours_before: number[];
+          deadline_reminders_enabled: boolean;
           quiet_end: string | null;
           quiet_start: string | null;
           updated_at: string;
@@ -382,6 +574,8 @@ export type Database = {
           contest_reminders_enabled?: boolean;
           created_at?: string;
           daily_nudge_time?: string | null;
+          deadline_hours_before?: number[];
+          deadline_reminders_enabled?: boolean;
           quiet_end?: string | null;
           quiet_start?: string | null;
           updated_at?: string;
@@ -392,10 +586,70 @@ export type Database = {
           contest_reminders_enabled?: boolean;
           created_at?: string;
           daily_nudge_time?: string | null;
+          deadline_hours_before?: number[];
+          deadline_reminders_enabled?: boolean;
           quiet_end?: string | null;
           quiet_start?: string | null;
           updated_at?: string;
           user_id?: string;
+        };
+        Relationships: [];
+      };
+      opportunities: {
+        Row: {
+          created_at: string;
+          eligibility: string | null;
+          ends_at: string | null;
+          external_id: string;
+          fetched_at: string;
+          id: string;
+          location: string | null;
+          mode: string;
+          prize_text: string | null;
+          registration_deadline: string | null;
+          source: string;
+          source_url: string;
+          starts_at: string | null;
+          title: string;
+          updated_at: string;
+          url: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          eligibility?: string | null;
+          ends_at?: string | null;
+          external_id: string;
+          fetched_at?: string;
+          id?: string;
+          location?: string | null;
+          mode?: string;
+          prize_text?: string | null;
+          registration_deadline?: string | null;
+          source: string;
+          source_url: string;
+          starts_at?: string | null;
+          title: string;
+          updated_at?: string;
+          url: string;
+        };
+        Update: {
+          created_at?: string;
+          eligibility?: string | null;
+          ends_at?: string | null;
+          external_id?: string;
+          fetched_at?: string;
+          id?: string;
+          location?: string | null;
+          mode?: string;
+          prize_text?: string | null;
+          registration_deadline?: string | null;
+          source?: string;
+          source_url?: string;
+          starts_at?: string | null;
+          title?: string;
+          updated_at?: string;
+          url?: string;
         };
         Relationships: [];
       };
@@ -506,6 +760,40 @@ export type Database = {
         };
         Relationships: [];
       };
+      templates: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          notes: string;
+          repo_url: string;
+          stack: string[];
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          notes?: string;
+          repo_url: string;
+          stack?: string[];
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          notes?: string;
+          repo_url?: string;
+          stack?: string[];
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       upsolve_items: {
         Row: {
           attempt_verdict: string | null;
@@ -585,6 +873,7 @@ export type Database = {
       };
       upsert_pending_outbox_rows: { Args: { p_rows: Json }; Returns: number };
       valid_contest_offsets: { Args: { offsets: number[] }; Returns: boolean };
+      valid_deadline_offsets: { Args: { offsets: number[] }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;

@@ -57,11 +57,41 @@ export const ServerEnvSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().min(1).optional(),
   VAPID_SUBJECT: z.string().min(3).optional(),
   WEBPUSH_ALLOW_LOCAL_ENDPOINT: z.enum(["true", "false"]).optional(),
+  // Phase 4: Hackathons & Opportunities
+  FEATURE_OPPORTUNITIES_DEVPOST: z.enum(["true", "false"]).optional(),
+  CTFTIME_API_BASE: z
+    .url()
+    .transform((val) => val.replace(/\/+$/, ""))
+    .optional(),
+  DEVPOST_API_BASE: z
+    .url()
+    .transform((val) => val.replace(/\/+$/, ""))
+    .optional(),
+  UNFURL_ALLOW_ORIGIN: z
+    .url()
+    .transform((val) => val.replace(/\/+$/, ""))
+    .optional(),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
 
+const NON_PROD_ONLY_OVERRIDES = [
+  "UNFURL_ALLOW_ORIGIN",
+  "CTFTIME_API_BASE",
+  "DEVPOST_API_BASE",
+] as const;
+
 export function parseServerEnv(raw: Record<string, string | undefined>): ServerEnv {
+  const isProdOrVercel = raw.NODE_ENV === "production" || Boolean(raw.VERCEL_ENV?.trim());
+  if (isProdOrVercel) {
+    const forbidden = NON_PROD_ONLY_OVERRIDES.filter((key) => Boolean(raw[key]?.trim()));
+    if (forbidden.length > 0) {
+      throw new Error(
+        `Invalid server environment variables: ${forbidden.join(", ")} not permitted in production or Vercel environments.`,
+      );
+    }
+  }
+
   const parsed = ServerEnvSchema.safeParse({
     UPSTASH_REDIS_REST_URL: raw.UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN: raw.UPSTASH_REDIS_REST_TOKEN,
@@ -81,6 +111,10 @@ export function parseServerEnv(raw: Record<string, string | undefined>): ServerE
     VAPID_PRIVATE_KEY: raw.VAPID_PRIVATE_KEY || undefined,
     VAPID_SUBJECT: raw.VAPID_SUBJECT || undefined,
     WEBPUSH_ALLOW_LOCAL_ENDPOINT: raw.WEBPUSH_ALLOW_LOCAL_ENDPOINT || undefined,
+    FEATURE_OPPORTUNITIES_DEVPOST: raw.FEATURE_OPPORTUNITIES_DEVPOST || undefined,
+    CTFTIME_API_BASE: raw.CTFTIME_API_BASE || undefined,
+    DEVPOST_API_BASE: raw.DEVPOST_API_BASE || undefined,
+    UNFURL_ALLOW_ORIGIN: raw.UNFURL_ALLOW_ORIGIN || undefined,
   });
 
   if (!parsed.success) {

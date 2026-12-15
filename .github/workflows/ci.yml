@@ -65,6 +65,9 @@ jobs:
           UPSTASH_REDIS_REST_TOKEN: ci-upstash-token
         run: pnpm build
 
+      - name: Check /today JS bundle budget (< 200 KB gzipped)
+        run: pnpm check:budget
+
   integration-e2e:
     name: Supabase RLS, Redis & Playwright E2E
     runs-on: ubuntu-latest

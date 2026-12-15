@@ -14,6 +14,7 @@ import {
   Flame,
   Keyboard,
   KeyRound,
+  Link2,
   ListTodo,
   RefreshCw,
   Send,
@@ -387,6 +388,16 @@ export function CommandPalette() {
         },
       },
       {
+        id: "action:add-hackathon-link",
+        group: "actions",
+        title: "Add hackathon by link",
+        subtitle: "Unfurl an Unstop, Devfolio, or event URL onto your board",
+        aliases: ["add", "unfurl"],
+        keywords: ["hackathon", "link", "unstop", "devfolio", "card", "board"],
+        icon: Link2,
+        run: navigateTo("/hackathons?add=link"),
+      },
+      {
         id: "action:shortcuts",
         group: "actions",
         title: "Keyboard shortcuts",
@@ -434,6 +445,20 @@ export function CommandPalette() {
             "noopener,noreferrer",
           );
         },
+      });
+    }
+
+    // Search: Hackathon cards
+    for (const card of paletteData?.hackathonCards ?? []) {
+      items.push({
+        id: `search:hackathon:${card.id}`,
+        group: "search",
+        title: card.title,
+        subtitle: `Hackathon · ${card.status} · ${card.mode}`,
+        aliases: [],
+        keywords: ["hackathon", "hk", card.status, card.mode],
+        icon: Trophy,
+        run: navigateTo(`/hackathons?card=${encodeURIComponent(card.id)}`),
       });
     }
 

@@ -7,8 +7,18 @@ export const REMINDER_CONFIG = {
   maxContestOffsetMinutes: 10_080,
   /** Horizon ahead of `now` for generating contest reminder outbox rows. */
   contestHorizonHours: 26,
+  /** Default hackathon deadline reminder offsets in hours before due_at (72 h, 24 h, 6 h). */
+  defaultDeadlineOffsetsHours: [72, 24, 6] as const,
+  /** Selectable UI preset offsets in hours for hackathon deadlines. */
+  deadlineOffsetPresetsHours: [168, 72, 24, 6, 1] as const,
+  /** Maximum deadline offset allowed by schema (14 days in hours). */
+  maxDeadlineOffsetHours: 336,
+  /** Horizon ahead of `now` for generating hackathon deadline outbox rows. */
+  deadlineHorizonHours: 170,
   /** Contest reminders older than 5 minutes past `send_at` are dropped, not sent stale (SPEC §8.7). */
   contestStaleDropMinutes: 5,
+  /** Hackathon deadline reminders older than 30 minutes past `send_at` are dropped. */
+  deadlineStaleDropMinutes: 30,
   /** Daily upsolve nudges older than 60 minutes past their scheduled time are dropped. */
   upsolveNudgeStaleDropMinutes: 60,
   /** Maximum total delivery attempts before marking an outbox row `failed`. */
@@ -22,5 +32,5 @@ export const REMINDER_CONFIG = {
 } as const;
 
 export type ChannelType = "telegram" | "discord" | "email" | "webpush";
-export type ReminderKind = "contest" | "upsolve_nudge" | "test";
+export type ReminderKind = "contest" | "deadline" | "upsolve_nudge" | "test";
 export type OutboxStatus = "pending" | "sent" | "dropped" | "failed";

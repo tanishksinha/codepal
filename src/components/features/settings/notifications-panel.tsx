@@ -422,6 +422,16 @@ export function NotificationsPanel({
     });
   }
 
+  function handleToggleDeadlineOffset(hours: number) {
+    setPrefs((prev) => {
+      const exists = prev.deadlineHoursBefore.includes(hours);
+      const next = exists
+        ? prev.deadlineHoursBefore.filter((h) => h !== hours)
+        : [...prev.deadlineHoursBefore, hours].sort((a, b) => b - a);
+      return { ...prev, deadlineHoursBefore: next };
+    });
+  }
+
   async function handleSavePrefs(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (savingPrefs) return;
@@ -927,6 +937,83 @@ export function NotificationsPanel({
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* Hackathon deadline reminders */}
+            <div className="space-y-3 border-t border-border pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium text-text">Hackathon deadline reminders</p>
+                  <p className="text-xs text-muted">
+                    Alerts for open deadlines on active cards in{" "}
+                    <code className="font-mono text-text">/hackathons</code>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={prefs.deadlineRemindersEnabled}
+                  aria-label="Hackathon deadline reminders switch"
+                  data-testid="prefs-deadline-switch"
+                  onClick={() => {
+                    setPrefs((prev) => ({
+                      ...prev,
+                      deadlineRemindersEnabled: !prev.deadlineRemindersEnabled,
+                    }));
+                  }}
+                  className={cn(
+                    "inline-flex min-h-9 items-center gap-2 rounded-md border px-3 py-1.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                    prefs.deadlineRemindersEnabled
+                      ? "border-accent bg-accent/15 text-accent"
+                      : "border-border bg-surface-2 text-muted",
+                  )}
+                >
+                  {prefs.deadlineRemindersEnabled ? (
+                    <>
+                      <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                      <span>On</span>
+                    </>
+                  ) : (
+                    <>
+                      <PauseCircle aria-hidden="true" className="size-3.5" />
+                      <span>Off</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-text">Remind me before hackathon deadline</p>
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-label="Hackathon deadline reminder offsets"
+                >
+                  {REMINDER_CONFIG.deadlineOffsetPresetsHours.map((hours) => {
+                    const selected = prefs.deadlineHoursBefore.includes(hours);
+                    return (
+                      <button
+                        key={hours}
+                        type="button"
+                        aria-pressed={selected}
+                        disabled={!prefs.deadlineRemindersEnabled}
+                        data-testid={`prefs-deadline-offset-${String(hours)}`}
+                        onClick={() => {
+                          handleToggleDeadlineOffset(hours);
+                        }}
+                        className={cn(
+                          "min-h-9 rounded-md border px-3 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50",
+                          selected
+                            ? "border-accent bg-accent/15 text-accent"
+                            : "border-border bg-bg text-muted hover:border-border-strong hover:text-text",
+                        )}
+                      >
+                        {hours === 168 ? "7 d" : `${String(hours)} h`}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

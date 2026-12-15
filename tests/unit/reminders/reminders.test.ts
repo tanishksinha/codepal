@@ -5,11 +5,13 @@ import {
   isInQuietHours,
   nextChannelState,
   planContestReminders,
+  planDeadlineReminders,
   planRetryAfterFailure,
   planUpsolveNudge,
   renderContestReminder,
   type ReminderChannelInfo,
   type ReminderContestInfo,
+  type ReminderDeadlineInfo,
   type ReminderPrefsInfo,
 } from "@/lib/reminders";
 
@@ -339,5 +341,104 @@ describe("decideDispatch, planRetryAfterFailure, and nextChannelState", () => {
     });
     expect(gone.enabled).toBe(false);
     expect(gone.disabledReason).toContain("410");
+  });
+
+  it("plans hackathon deadline reminders at 72h, 24h, 6h with deterministic dedupe keys and updates cleanly on edit", () => {
+    const channels: ReminderChannelInfo[] = [
+      { id: "ch-tg", type: "telegram", enabled: true, verifiedAt: "2026-12-01T00:00:00Z" },
+    ];
+    const prefs: ReminderPrefsInfo = {
+      contestRemindersEnabled: true,
+      contestMinutesBefore: [1440, 60, 10],
+      deadlineRemindersEnabled: true,
+      deadlineHoursBefore: [72, 24, 6],
+      dailyNudgeTime: null,
+      quietStart: null,
+      quietEnd: null,
+    };
+    const deadlines: ReminderDeadlineInfo[] = [
+      {
+        id: "dl-1",
+        cardId: "card-1",
+        cardTitle: "Smart India Hackathon",
+        cardUrl: "https://unstop.com/hackathons/sih-2026",
+        label: "Final submission",
+        dueAt: "2026-12-18T18:00:00.000Z",
+        done: false,
+      },
+      {
+        id: "dl-done",
+        cardId: "card-1",
+        cardTitle: "Smart India Hackathon",
+        cardUrl: "https://unstop.com/hackathons/sih-2026",
+        label: "Idea PPT",
+        dueAt: "2026-12-16T18:00:00.000Z",
+        done: true,
+      },
+    ];
+
+    const run1 = planDeadlineReminders({
+      userId: "user-1",
+      deadlines,
+      prefs,
+      channels,
+      now,
+      timezone: "Asia/Kolkata",
+      siteUrl: "https://cockpit.example.com",
+    });
+
+    // Only dl-1 is open, and all 3 offsets (72h, 24h, 6h) fall within the planning horizon
+    expect(run1).toHaveLength(3);
+    expect(run1.map((r) => r.kind)).toEqual(["deadline", "deadline", "deadline"]);
+    expect(run1[0]?.payload.body).toContain("Smart India Hackathon");
+    expect(run1[0]?.payload.body).toContain("Final submission");
+
+    // Re-running yields identical dedupe keys (zero duplicates)
+    const run2 = planDeadlineReminders({
+      userId: "user-1",
+      deadlines,
+      prefs,
+      channels,
+      now,
+      timezone: "Asia/Kolkata",
+      siteUrl: "https://cockpit.example.com",
+    });
+    expect(run2.map((r) => r.dedupeKey)).toEqual(run1.map((r) => r.dedupeKey));
+
+    // Changing dueAt produces updated sendAt & fresh dedupe keys so old pending rows are replaced
+    const firstDeadline = deadlines[0];
+    const firstPlanned = run1[0];
+    if (!firstDeadline || !firstPlanned) throw new Error("Expected planned deadline reminder");
+
+    const moved = planDeadlineReminders({
+      userId: "user-1",
+      deadlines: [
+        {
+          ...firstDeadline,
+          dueAt: "2026-12-19T18:00:00.000Z",
+        },
+      ],
+      prefs,
+      channels,
+      now,
+      timezone: "Asia/Kolkata",
+      siteUrl: "https://cockpit.example.com",
+    });
+    expect(moved).toHaveLength(3);
+    expect(moved[0]?.dedupeKey).not.toBe(firstPlanned.dedupeKey);
+    expect(moved[0]?.sendAt.getTime()).toBe(firstPlanned.sendAt.getTime() + 86_400_000);
+  });
+
+  it("drops deadline reminders more than 30 minutes late", () => {
+    const tenMinLate = new Date(now.getTime() - 10 * 60_000);
+    const fortyMinLate = new Date(now.getTime() - 40 * 60_000);
+
+    expect(decideDispatch({ kind: "deadline", sendAt: tenMinLate, attempts: 0 }, now)).toEqual({
+      action: "send",
+    });
+    expect(decideDispatch({ kind: "deadline", sendAt: fortyMinLate, attempts: 0 }, now)).toEqual({
+      action: "drop",
+      reason: "stale_deadline_reminder",
+    });
   });
 });

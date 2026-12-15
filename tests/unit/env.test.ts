@@ -60,5 +60,47 @@ describe("env validation", () => {
         }),
       ).toThrow(/Invalid server environment variables/);
     });
+
+    it("throws if UNFURL_ALLOW_ORIGIN, CTFTIME_API_BASE, or DEVPOST_API_BASE is set in production or Vercel", () => {
+      const base = {
+        UPSTASH_REDIS_REST_URL: "http://127.0.0.1:8079",
+        UPSTASH_REDIS_REST_TOKEN: "token",
+      };
+
+      for (const overrideKey of [
+        "UNFURL_ALLOW_ORIGIN",
+        "CTFTIME_API_BASE",
+        "DEVPOST_API_BASE",
+      ] as const) {
+        expect(
+          () =>
+            parseServerEnv({
+              ...base,
+              NODE_ENV: "production",
+              [overrideKey]: "http://127.0.0.1:54396",
+            }),
+          `expected ${overrideKey} to throw when NODE_ENV=production`,
+        ).toThrow(/not permitted in production/i);
+
+        expect(
+          () =>
+            parseServerEnv({
+              ...base,
+              NODE_ENV: "development",
+              VERCEL_ENV: "preview",
+              [overrideKey]: "http://127.0.0.1:54396",
+            }),
+          `expected ${overrideKey} to throw when VERCEL_ENV is set`,
+        ).toThrow(/not permitted in production/i);
+
+        // Allowed in non-production local/test runs
+        const ok = parseServerEnv({
+          ...base,
+          NODE_ENV: "test",
+          [overrideKey]: "http://127.0.0.1:54396/",
+        });
+        expect(ok[overrideKey]).toBe("http://127.0.0.1:54396");
+      }
+    });
   });
 });
