@@ -122,3 +122,40 @@ This log records engineering and product decisions made where the spec left room
 
 - **Context:** `POST /api/sync` previously returned `202 { accepted: true, status: "running" }` and deferred both lease acquisition and slice execution into Next.js `after()`. Clients polling `GET /api/sync` right after `202` could observe stale `status: "idle"` before `after()` wrote `"running"` (and `runCodeforcesSyncSlice` also prematurely wrote `status: "idle"` before final reconciliation and `last_synced_at` update).
 - **Decision:** Extract `acquireCodeforcesSyncLease()` in `src/lib/sync/runner.ts` and call it synchronously in `POST /api/sync` (and expired-lease resume in `GET /api/sync`) so `sync_state` is persisted as `status = 'running'` with a live `lease_until` before `202` is sent; pass the pre-acquired lease into `runCodeforcesSyncSlice()` inside `after()`, and transition `status` to `'idle'` only in the final write together with `last_synced_at`. Guard with `tests/unit/sync/sync-route.test.ts` and belt-and-braces `lastSyncedAt` advancement checks in E2E manual-sync waits.
+
+---
+
+## D-021: Deferred Notification Preference Columns Per Phase (Phase 3)
+
+- **Context:** SPEC §7 lists `deadline_hours_before` (hackathons) and `streak_nudge_time` (activity streaks) on `notification_prefs`, while `AGENTS.md` forbids building or stubbing later-phase features.
+- **Decision:** Create `notification_prefs` in Phase 3 with `contest_reminders_enabled`, `contest_minutes_before`, `daily_nudge_time`, `quiet_start`, and `quiet_end`. Add `deadline_hours_before` in Phase 4 and `streak_nudge_time` in Phase 5 via their respective migrations.
+
+## D-022: Outbox Status/Lease Columns, `SKIP LOCKED` Claim RPC, & Conditional Upsert (Phase 3)
+
+- **Context:** SPEC §8.7 requires idempotent reminder generation via `dedupe_key`, `FOR UPDATE SKIP LOCKED` claiming, retry backoff up to 5 attempts, and dropping stale contest reminders (> 5 min late).
+- **Decision:** Refine `notification_outbox` with `kind`, `status` (`pending | sent | dropped | failed`), `next_attempt_at`, and `locked_until`, and expose two `service_role`-only `SECURITY DEFINER` RPCs: `claim_due_notifications(p_limit, p_lease)` (preventing concurrent double-claims and recovering crashed workers after the 2-minute lease expires) and `upsert_pending_outbox_rows(p_rows)` (`ON CONFLICT (dedupe_key) DO UPDATE ... WHERE status = 'pending'`, updating rescheduled contests without mutating `sent`/`dropped` rows).
+
+## D-023: AES-256-GCM AAD-Bound Channel Secrets & Static `select *` Guard (Phase 3)
+
+- **Context:** SPEC §7 requires encrypting channel secrets in `notification_channels.config` with AES-GCM and never returning full secrets to the browser.
+- **Decision:** Encrypt all channel configs (`discord` webhook URL, `telegram` chat ID, `email` address, `webpush` subscription) using AES-256-GCM with fresh 12-byte IVs, key-ID (`kid`) rotation via `NOTIFICATIONS_ENCRYPTION_KEY` / `NOTIFICATIONS_ENCRYPTION_KEY_PREVIOUS`, and `AAD = "${userId}:${type}"` so copied ciphertexts fail decryption across users or channel types. Store only a masked `hint` for UI display, exclude `config` from Postgres column-level `SELECT` grants to `authenticated` (verified in `tests/integration/rls.reminders.test.ts`), and enforce a static unit test (`tests/unit/reminders/no-channel-select-star.test.ts`) forbidding `select *` on `notification_channels` anywhere in `src/` or `workers/`.
+
+## D-024: Sign-In Account Email Only for Email Reminders (Phase 3)
+
+- **Context:** Allowing arbitrary recipient email addresses would require an email-ownership verification flow and create an abuse vector.
+- **Decision:** In V1, email reminders (via Resend's free tier) send exclusively to the signed-in user's account email (`auth.users.email`). When the account has no email or uses a private noreply address (e.g., `@users.noreply.github.com`), Settings displays a clear non-actionable state recommending Telegram, Discord, or browser push.
+
+## D-025: Contest Reminders Default On + Quiet Hours Skip (Phase 3)
+
+- **Context:** The Phase 3 goal is "contest reminders reach me on my phone without me opening the app", while SPEC §8.1 includes a per-contest "Remind me" toggle and §8.7 includes quiet hours.
+- **Decision:** Contest reminders default to **on** for all upcoming Codeforces rounds via a master `contest_reminders_enabled` switch (default `true`) in Settings, with the per-contest "Remind me" toggle (`contest_reminders`) acting as a per-contest mute (also honored by `/api/ics/[token]`). Reminders whose `send_at` falls inside `[quiet_start, quiet_end)` in `profiles.timezone` are **skipped** rather than deferred past the contest.
+
+## D-026: Test Messages Bypass Outbox & Channel Failure Counter (Phase 3)
+
+- **Context:** Users click "Send test" to verify channel configuration or debug a broken webhook; a failed manual test should not pollute `notification_outbox` or prematurely count toward the 3-consecutive-failure auto-disable rule.
+- **Decision:** Test sends dispatch synchronously through the adapter (rate-limited to 5/min per user in Redis), do not insert outbox rows, and do not modify `failure_count`.
+
+## D-027: `pg_cron` + Vault Primary Scheduler & Gated GitHub Actions Fallback (Phase 3)
+
+- **Context:** SPEC §6 prefers Supabase `pg_cron` over GitHub Actions, and Vercel's current Hobby limit is 300 s under Fluid Compute (60 s legacy ceiling).
+- **Decision:** Keep `export const maxDuration = 60` on `/api/cron/[job]/route.ts` with a 45 s dispatcher budget; document `pg_cron` + `pg_net` reading `CRON_SECRET` from Supabase Vault with `timeout_milliseconds := 55000` in `docs/SETUP.md`; and gate scheduled runs in `.github/workflows/cron.yml` (`*/5` reminders, `*/30` cf-sync) behind repository variable `CRON_FALLBACK == 'true'` at job level so zero GitHub Actions minutes are consumed while `pg_cron` is active.

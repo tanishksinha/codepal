@@ -286,7 +286,10 @@ test.describe("Phase 2 Daily Trio & Command Palette E2E", () => {
       lastSyncedAt?: string | null;
     };
     const trioSyncPost = page.waitForResponse(
-      (res) => res.url().endsWith("/api/sync") && res.request().method() === "POST",
+      (res) =>
+        res.url().endsWith("/api/sync") &&
+        res.request().method() === "POST" &&
+        Boolean(res.request().postData()?.includes('"manual"')),
     );
     await page.getByRole("button", { name: "Sync now" }).click();
     expect((await trioSyncPost).status()).toBe(202);

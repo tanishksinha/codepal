@@ -2,7 +2,10 @@ import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { getServerEnv } from "@/env/server";
 import { runCfSyncCron } from "../../../../../workers/cf-sync";
+import { runRemindersCron } from "../../../../../workers/reminders";
 
+// Verified against Vercel Hobby limits (300 s under Fluid Compute, 60 s legacy ceiling);
+// matches our 45 s reminders dispatcher budget and 1-minute pg_cron cadence.
 export const maxDuration = 60;
 
 function isAuthorizedCron(request: NextRequest, expectedSecret: string): boolean {
@@ -26,10 +29,15 @@ export async function GET(request: NextRequest, context: { params: Promise<{ job
   }
 
   const { job } = await context.params;
-  if (job !== "cf-sync") {
-    return NextResponse.json({ error: "Unknown cron job" }, { status: 404 });
+  if (job === "cf-sync") {
+    const report = await runCfSyncCron();
+    return NextResponse.json({ ok: true, job, report });
   }
 
-  const report = await runCfSyncCron();
-  return NextResponse.json({ ok: true, job, report });
+  if (job === "reminders") {
+    const report = await runRemindersCron();
+    return NextResponse.json({ ok: true, job, report });
+  }
+
+  return NextResponse.json({ error: "Unknown cron job" }, { status: 404 });
 }

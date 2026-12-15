@@ -30,6 +30,8 @@ function applySecurityHeaders(response: NextResponse, supabaseOrigin: string): v
     `img-src 'self' data: blob: https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://userpic.codeforces.org`,
     "font-src 'self' data:",
     `connect-src 'self' ${supabaseOrigin}`,
+    "worker-src 'self'",
+    "manifest-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     `form-action 'self' ${supabaseOrigin} https://github.com https://accounts.google.com`,

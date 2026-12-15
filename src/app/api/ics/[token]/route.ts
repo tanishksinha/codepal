@@ -43,27 +43,42 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const { data: contests } = await admin
-    .from("cf_contests")
-    .select("id, name, start_time, duration_seconds")
-    .eq("phase", "BEFORE")
-    .not("start_time", "is", null)
-    .order("start_time", { ascending: true })
-    .limit(50);
+  const [contestsRes, prefsRes, overridesRes] = await Promise.all([
+    admin
+      .from("cf_contests")
+      .select("id, name, start_time, duration_seconds")
+      .eq("phase", "BEFORE")
+      .not("start_time", "is", null)
+      .order("start_time", { ascending: true })
+      .limit(50),
+    admin
+      .from("notification_prefs")
+      .select("contest_reminders_enabled")
+      .eq("user_id", tokenRow.user_id)
+      .maybeSingle(),
+    admin.from("contest_reminders").select("contest_id, enabled").eq("user_id", tokenRow.user_id),
+  ]);
+
+  const masterEnabled = prefsRes.data?.contest_reminders_enabled ?? true;
+  const mutedIds = new Set(
+    (overridesRes.data ?? []).filter((r) => !r.enabled).map((r) => r.contest_id),
+  );
 
   const feed = buildContestsFeedIcs(
-    (contests ?? []).flatMap((c) =>
-      c.start_time
-        ? [
-            {
-              id: c.id,
-              name: c.name,
-              startTime: c.start_time,
-              durationSeconds: c.duration_seconds,
-            },
-          ]
-        : [],
-    ),
+    masterEnabled
+      ? (contestsRes.data ?? []).flatMap((c) =>
+          c.start_time && !mutedIds.has(c.id)
+            ? [
+                {
+                  id: c.id,
+                  name: c.name,
+                  startTime: c.start_time,
+                  durationSeconds: c.duration_seconds,
+                },
+              ]
+            : [],
+        )
+      : [],
   );
 
   return new NextResponse(feed, {

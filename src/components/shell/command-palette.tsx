@@ -4,6 +4,7 @@ import * as React from "react";
 import { Command } from "cmdk";
 import {
   Activity,
+  Bell,
   CalendarClock,
   Check,
   Clock,
@@ -15,12 +16,14 @@ import {
   KeyRound,
   ListTodo,
   RefreshCw,
+  Send,
   Settings,
   Sparkles,
   Trash2,
   Trophy,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { sendTestToAllEnabledChannels } from "@/app/actions/reminders";
 import { rotatePersonalIcsToken, setShowTrioTags } from "@/app/actions/trio";
 import { useCommandCenter } from "@/components/providers/command-provider";
 import { useSyncStatus } from "@/components/providers/sync-provider";
@@ -347,6 +350,40 @@ export function CommandPalette() {
           void queryClient.invalidateQueries({ queryKey: PALETTE_QUERY_KEY });
           pushToast({ title: next ? "Daily Trio tags shown" : "Daily Trio tags hidden" });
           router.refresh();
+        },
+      },
+      {
+        id: "action:notification-settings",
+        group: "actions",
+        title: "Notification settings",
+        subtitle: "Configure Telegram, Discord, email, push, and quiet hours",
+        aliases: ["notifications", "reminders"],
+        keywords: ["telegram", "discord", "email", "push", "alerts", "quiet"],
+        icon: Bell,
+        run: navigateTo("/settings#notifications"),
+      },
+      {
+        id: "action:send-test-reminder",
+        group: "actions",
+        title: "Send test reminder",
+        subtitle: "Send a test message to all active notification channels",
+        aliases: ["test"],
+        keywords: ["reminder", "notification", "ping", "telegram", "discord"],
+        icon: Send,
+        run: async () => {
+          const res = await sendTestToAllEnabledChannels();
+          if (!res.ok) {
+            pushToast({
+              title: "Could not send test reminder",
+              description: res.error,
+              variant: "danger",
+            });
+            return;
+          }
+          pushToast({
+            title: `Test reminder sent (${String(res.sentCount)}/${String(res.totalCount)})`,
+            description: "Check your configured notification channels.",
+          });
         },
       },
       {

@@ -1,13 +1,30 @@
-name: Scheduled Sync Backstop
+name: Scheduled Jobs Fallback
 
-# Manual dispatch only until APP_URL secret is configured for a deployed instance
-# (DECISIONS.md D-012). Prefer Supabase pg_cron in production (see docs/SETUP.md).
+# Fallback scheduler (SPEC section 6). Prefer Supabase pg_cron + pg_net in production
+# (see docs/SETUP.md). Scheduled runs are gated behind repository variable `CRON_FALLBACK == 'true'`
+# at job level so zero runner minutes are consumed while pg_cron is active.
 on:
   workflow_dispatch:
+    inputs:
+      job:
+        description: "Which cron job to run"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - reminders
+          - cf-sync
+  schedule:
+    - cron: "*/5 * * * *"
+    - cron: "*/30 * * * *"
 
 jobs:
-  cf-sync:
-    name: Trigger /api/cron/cf-sync
+  reminders:
+    name: Trigger /api/cron/reminders
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'reminders')) ||
+      (github.event_name == 'schedule' && github.event.schedule == '*/5 * * * *' && vars.CRON_FALLBACK == 'true')
     runs-on: ubuntu-latest
     steps:
       - name: Skip cleanly when APP_URL or CRON_SECRET is not configured
@@ -18,7 +35,37 @@ jobs:
         run: |
           if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping cron trigger: APP_URL or CRON_SECRET secret is not set."
+            echo "Skipping reminders cron trigger: APP_URL or CRON_SECRET secret is not set."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Call /api/cron/reminders
+        if: steps.check.outputs.ready == 'true'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 55 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/reminders"
+
+  cf-sync:
+    name: Trigger /api/cron/cf-sync
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'cf-sync')) ||
+      (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *' && vars.CRON_FALLBACK == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip cleanly when APP_URL or CRON_SECRET is not configured
+        id: check
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping cf-sync cron trigger: APP_URL or CRON_SECRET secret is not set."
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
@@ -29,6 +76,6 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl --fail --silent --show-error \
+          curl --fail --silent --show-error --max-time 55 \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             "${APP_URL%/}/api/cron/cf-sync"

@@ -27,7 +27,9 @@
     "db:seed": "tsx scripts/seed-cses.ts",
     "db:types": "supabase gen types typescript --local --schema public > src/lib/db/types.ts && prettier --write src/lib/db/types.ts",
     "redis:start": "docker compose up -d redis redis-http",
-    "redis:stop": "docker compose down"
+    "redis:stop": "docker compose down",
+    "vapid:generate": "tsx scripts/generate-vapid.ts",
+    "telegram:webhook": "tsx --conditions=react-server scripts/setup-telegram-webhook.ts"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.11",
@@ -52,6 +54,7 @@
     "react-dom": "^19.2.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.5.0",
+    "web-push": "^4.0.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
@@ -68,6 +71,7 @@
     "@types/pg": "^8.18.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^5.1.0",
     "axe-core": "^4.11.1",
     "eslint": "^9.39.0",
