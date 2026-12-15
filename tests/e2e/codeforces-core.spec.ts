@@ -259,7 +259,10 @@ test.describe("Phase 1 Codeforces Core E2E (local Supabase + Redis + fixture CF)
       lastSyncedAt?: string | null;
     };
     const secondSyncPost = page.waitForResponse(
-      (res) => res.url().endsWith("/api/sync") && res.request().method() === "POST",
+      (res) =>
+        res.url().endsWith("/api/sync") &&
+        res.request().method() === "POST" &&
+        Boolean(res.request().postData()?.includes('"manual"')),
     );
     await page.getByRole("button", { name: "Sync now" }).click();
     expect((await secondSyncPost).status()).toBe(202);
@@ -295,7 +298,10 @@ test.describe("Phase 1 Codeforces Core E2E (local Supabase + Redis + fixture CF)
       lastSyncedAt?: string | null;
     };
     const autoSolvePost = page.waitForResponse(
-      (res) => res.url().endsWith("/api/sync") && res.request().method() === "POST",
+      (res) =>
+        res.url().endsWith("/api/sync") &&
+        res.request().method() === "POST" &&
+        Boolean(res.request().postData()?.includes('"manual"')),
     );
     await page.getByRole("button", { name: "Sync now" }).click();
     expect((await autoSolvePost).status()).toBe(202);

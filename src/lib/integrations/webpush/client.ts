@@ -1,5 +1,5 @@
 import "server-only";
-import { sendNotification } from "web-push";
+import { generateRequestDetails, sendNotification } from "web-push";
 import { z } from "zod";
 import { isPrivateOrLoopbackHost } from "@/lib/net/provider-limiters";
 import type { SlotLimiter } from "@/lib/net/slot-limiter";
@@ -57,6 +57,38 @@ function isWebPushHttpError(err: unknown): err is WebPushHttpError {
   return typeof err === "object" && err !== null && "statusCode" in err;
 }
 
+function classifyWebPushStatus(code: number, retryAfterHeader?: string): WebPushSendResult {
+  if (code === 404 || code === 410) {
+    return {
+      ok: false,
+      retryable: false,
+      permanentGone: true,
+      error: `Push subscription expired (${String(code)})`,
+    };
+  }
+  if (code === 429) {
+    const ra = Number(retryAfterHeader ?? "5");
+    return {
+      ok: false,
+      retryable: true,
+      retryAfterMs: Number.isFinite(ra) ? Math.max(1_000, ra * 1000) : 5_000,
+      error: "Push service rate limited (429)",
+    };
+  }
+  if (code >= 500) {
+    return {
+      ok: false,
+      retryable: true,
+      error: `Push service error (${String(code)})`,
+    };
+  }
+  return {
+    ok: false,
+    retryable: false,
+    error: `Push delivery rejected (${String(code)})`,
+  };
+}
+
 export async function sendWebPushNotification(input: {
   subscription: WebPushSubscriptionConfig;
   payload: { title: string; body: string; url: string };
@@ -78,49 +110,46 @@ export async function sendWebPushNotification(input: {
     await input.limiter.acquire();
   }
 
+  const sendOptions = {
+    TTL: 300,
+    timeout: REQUEST_TIMEOUT_MS,
+    vapidDetails: {
+      subject: input.vapidSubject,
+      publicKey: input.vapidPublicKey,
+      privateKey: input.vapidPrivateKey,
+    },
+  };
+
   try {
-    await sendNotification(input.subscription, JSON.stringify(input.payload), {
-      TTL: 300,
-      timeout: REQUEST_TIMEOUT_MS,
-      vapidDetails: {
-        subject: input.vapidSubject,
-        publicKey: input.vapidPublicKey,
-        privateKey: input.vapidPrivateKey,
-      },
-    });
+    // web-push v4 always opens TLS via https.request; for local HTTP E2E fixture endpoints only,
+    // use web-push's real VAPID signing + aes128gcm encryption via generateRequestDetails + fetch.
+    if (input.allowLocalEndpoint && input.subscription.endpoint.startsWith("http://")) {
+      const details = generateRequestDetails(
+        input.subscription,
+        JSON.stringify(input.payload),
+        sendOptions,
+      );
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(details.headers)) {
+        headers[k] = typeof v === "number" ? String(v) : v;
+      }
+      const res = await fetch(details.endpoint, {
+        method: details.method,
+        headers,
+        body: new Uint8Array(details.body),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        return classifyWebPushStatus(res.status, res.headers.get("retry-after") ?? undefined);
+      }
+      return { ok: true };
+    }
+
+    await sendNotification(input.subscription, JSON.stringify(input.payload), sendOptions);
     return { ok: true };
   } catch (err) {
     if (isWebPushHttpError(err) && typeof err.statusCode === "number") {
-      const code = err.statusCode;
-      if (code === 404 || code === 410) {
-        return {
-          ok: false,
-          retryable: false,
-          permanentGone: true,
-          error: `Push subscription expired (${String(code)})`,
-        };
-      }
-      if (code === 429) {
-        const ra = Number(err.headers?.["retry-after"] ?? "5");
-        return {
-          ok: false,
-          retryable: true,
-          retryAfterMs: Number.isFinite(ra) ? Math.max(1_000, ra * 1000) : 5_000,
-          error: "Push service rate limited (429)",
-        };
-      }
-      if (code >= 500) {
-        return {
-          ok: false,
-          retryable: true,
-          error: `Push service error (${String(code)})`,
-        };
-      }
-      return {
-        ok: false,
-        retryable: false,
-        error: `Push delivery rejected (${String(code)})`,
-      };
+      return classifyWebPushStatus(err.statusCode, err.headers?.["retry-after"]);
     }
 
     const msg = err instanceof Error ? err.message : "Network error";
