@@ -1,0 +1,5 @@
+{
+  "statusCode": 422,
+  "name": "validation_error",
+  "message": "The 'from' field is invalid. Make sure it uses a verified domain."
+}

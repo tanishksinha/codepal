@@ -27,7 +27,9 @@
     "db:seed": "tsx scripts/seed-cses.ts",
     "db:types": "supabase gen types typescript --local --schema public > src/lib/db/types.ts && prettier --write src/lib/db/types.ts",
     "redis:start": "docker compose up -d redis redis-http",
-    "redis:stop": "docker compose down"
+    "redis:stop": "docker compose down",
+    "vapid:generate": "tsx scripts/generate-vapid.ts",
+    "telegram:webhook": "tsx --conditions=react-server scripts/setup-telegram-webhook.ts"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.11",
