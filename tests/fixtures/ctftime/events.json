@@ -1,0 +1,162 @@
+[
+  {
+    "organizers": [
+      {
+        "id": 393723,
+        "name": "sarrus"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3475/",
+    "ctf_id": 527,
+    "weight": 22.9,
+    "duration": {
+      "hours": 12,
+      "days": 1
+    },
+    "live_feed": "",
+    "logo": "https://ctftime.org//media/events/image_1.jpg",
+    "id": 3475,
+    "title": "BSides Algiers 2026",
+    "start": "2026-12-17T19:00:00+00:00",
+    "participants": 162,
+    "location": "",
+    "finish": "2026-12-19T07:00:00+00:00",
+    "description": "BSides Algiers 2026 CTF, a jeopardy-style CTF featuring intermediate to extreme challenges on reverse-engineering, binary exploitation, cryptography, web security and more.\r\n\r\nOrganized by Shellmates Club.\r\n\r\nInfra sponsored by https://goo.gle/ctfsponsorship\r\n\r\nNote: The CTF will be both onsite and online, but only Algerian teams can play onsite.",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "Prizes (exclusive for onsite players)\r\n\r\n1st place :\r\n\r\n    5x physical prizes\r\n    3x pro labs hack the box\r\n    1x Certified Red Team Professional (CRTP) Voucher by Altered Security\r\n    1x Certified Crimeware Defender (CCWD) Voucher by Hack Defender Academy\r\n\r\n\r\n2nd place :\r\n\r\n    5x physical prizes\r\n    4x pro labs hack the box\r\n    1x Certified Azure Red Team Professional (CRTP) Voucher by Altered Security\r\n\r\n\r\n3rd place :\r\n\r\n    5x physical prizes\r\n    5x pro labs\r\n\r\n\r\n\r\nWrite-up Prize (3 winners):\r\n\r\n    3x pro labs hack the box",
+    "format_id": 1,
+    "onsite": false,
+    "restrictions": "Open",
+    "url": "https://bsides-algiers-2k26.shellmates.club/",
+    "public_votable": true
+  },
+  {
+    "organizers": [
+      {
+        "id": 457856,
+        "name": "OffSec UAE Chapter"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3523/",
+    "ctf_id": 1784,
+    "weight": 0,
+    "duration": {
+      "hours": 2,
+      "days": 0
+    },
+    "live_feed": "",
+    "logo": "https://ctftime.org//media/events/2352090.png",
+    "id": 3523,
+    "title": "Root the Night: OffSec Dubai Chapter CTF 2026",
+    "start": "2026-12-18T14:00:00+00:00",
+    "participants": 15,
+    "location": "UAE, Dubai",
+    "finish": "2026-12-18T16:00:00+00:00",
+    "description": "Root the Night is a two-hour, on-site team CTF hosted by the OffSec UAE Chapter as part of our community night in Dubai. It is open to all skill levels, whether you're working toward your first OffSec certification or already have a few.\r\n\r\nFormat\r\nTeams of up to 3 members get five boot2root machines ranging from Easy to Hard, all going live at 6:00 PM GST. Each machine has a user flag (initial access) and a root flag (full compromise), scored separately, so every bit of progress counts toward the leaderboard.\r\n\r\nAreas covered\r\n- Enumeration and reconnaissance\r\n- Web application exploitation\r\n- Linux and Windows privilege escalation\r\n- Active Directory\r\n\r\nRules\r\nThe use of AI tools (ChatGPT, Claude, Copilot or any other LLM) is strictly banned. Teams found using AI will be disqualified.\r\n\r\nEvent details\r\nDate: 18 December 2026\r\nDoors open: 5:45 PM GST, CTF runs 6:00 PM to 8:00 PM GST, event ends 8:30 PM GST\r\nVenue: in5 Tech, King Salman Bin Abdulaziz Al Saud St, near the Tram Station and Al Sufouh, Dubai, UAE",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "1st place: OffSec Course & Certification Bundle for every team member\r\n2nd place: 1 year of OffSec Proving Grounds for every team member",
+    "format_id": 1,
+    "onsite": true,
+    "restrictions": "Open",
+    "url": "https://oxidized-root-d90.notion.site/e11e47fd717b823582f58162db6a0878?pvs=105",
+    "public_votable": false
+  },
+  {
+    "organizers": [
+      {
+        "id": 5084,
+        "name": "Securinets"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3520/",
+    "ctf_id": 105,
+    "weight": 0,
+    "duration": {
+      "hours": 11,
+      "days": 1
+    },
+    "live_feed": "",
+    "logo": "https://ctftime.org//media/events/logo_141.png",
+    "id": 3520,
+    "title": "Securinets CTF Finals 2026",
+    "start": "2026-12-19T08:00:00+00:00",
+    "participants": 0,
+    "location": "INSAT University, Tunis, Tunisia",
+    "finish": "2026-12-20T19:00:00+00:00",
+    "description": "Securinets CTF Finals 2026 is the on-site final of Securinets CTF, organized by Securinets INSAT, Tunisia's first cybersecurity association (founded in 2003). It takes place at INSAT, Tunis, on December 19–20, 2026.\r\n\r\n20 teams of 4 players qualified from Securinets CTF Quals 2026: the top 10 of the MENA bracket and the top 10 of the international bracket. The quals, held online on October 17–18, 2026, gathered 2,715 players in 1,072 teams from 88 countries.\r\n\r\nFormat: this year's finals come with a brand-new format. We are keeping the details under wraps for now, so stay tuned!\r\n\r\nSponsored by ITVT, Yogosha, Hex-Rays, VamiSec, Altered Security, CyberDefenders, Hackviser, No Starch Press, .xyz, Orange Tunisie, TryHackMe and Caido.\r\n\r\nMore information: https://ctf.securinets.tn",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "To be announced",
+    "format_id": 1,
+    "onsite": true,
+    "restrictions": "Prequalified",
+    "url": "https://ctf.securinets.tn/",
+    "public_votable": false
+  },
+  {
+    "organizers": [
+      {
+        "id": 190074,
+        "name": "OteriHack"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3490/",
+    "ctf_id": 1739,
+    "weight": 0,
+    "duration": {
+      "hours": 0,
+      "days": 1
+    },
+    "live_feed": "",
+    "logo": "https://ctftime.org//media/events/66a76ec5022678cdd16d2d5a_Design_sans_titre_14.png",
+    "id": 3490,
+    "title": "Cyber Ninja CTF 2026 - BLACKOUT",
+    "start": "2026-12-19T09:00:00+00:00",
+    "participants": 0,
+    "location": "",
+    "finish": "2026-12-20T09:00:00+00:00",
+    "description": "RÉSERVÉ UNIQUEMENT AUX LYCÉENS\r\n\r\n# Cyber Ninja CTF 2026 – BLACKOUT\r\n\r\nGardez Paris allumé !\r\n\r\nLe Cyber Ninja CTF revient pour sa 3e édition avec BLACKOUT, une compétition nationale de cybersécurité organisée par OTERIA Cyber School et destinée aux lycéens de toute la France.\r\n\r\nCette année, un mystérieux hacker surnommé « Lights-Out » menace les infrastructures critiques de Paris : métro, électricité, réseaux de communication et distribution d'eau.\r\n\r\nVotre mission : résoudre des challenges de cybersécurité, récupérer des flags, découvrir des indices cachés et arrêter Lights-Out avant que Paris ne soit plongé dans le noir.\r\n\r\n## Dates et déroulement\r\n\r\nQualifications en ligne\r\n- Début : samedi 19 décembre 2026 à 10h (heure de Paris)\r\n- Fin : dimanche 20 décembre 2026 à 10h (heure de Paris)\r\n- Durée : 24 heures\r\n- Format : Jeopardy\r\n- Participation : individuelle et gratuite\r\n\r\nFinale en présentiel\r\n- Date : samedi 16 janvier 2027\r\n- Lieu : campus OTERIA, région parisienne\r\n- Participants : les 80 meilleurs des qualifications éligibles\r\n- Invité spécial : V2F, youtubeur spécialisé en cybersécurité\r\n\r\n## Les challenges\r\n\r\nUne cinquantaine de flags répartis dans 9 catégories :\r\n\r\n- Web : exploitation de vulnérabilités Web\r\n- PWN : exploitation de programmes binaires\r\n- Reverse Engineering : rétro-ingénierie\r\n- Crypto : cryptographie\r\n- OSINT : recherche en sources ouvertes\r\n- DFIR : investigation numérique et réponse aux incidents\r\n- Hardware : sécurité matérielle\r\n- Programming : programmation\r\n- Misc : challenges divers\r\n\r\nTrois niveaux de difficulté sont proposés : débutant, intermédiaire et confirmé.\r\n\r\nAucune expérience préalable en cybersécurité n'est nécessaire pour participer.\r\n\r\n## Un scénario immersif : BLACKOUT\r\n\r\nPendant les qualifications, certains flags permettront de débloquer des éléments du dossier « Lights-Out » : messages interceptés, photographies, notes manuscrites et indices cachés.\r\n\r\nCes informations pourront aider les participants à progresser dans les challenges et à découvrir les prochaines cibles du hacker.\r\n\r\n## Deux classements selon l'utilisation de l'IA\r\n\r\nAu début de la compétition, chaque participant choisit son classement.\r\n\r\nClassement sans IA agentique :\r\nL'utilisation de l'IA comme assistant est autorisée, mais la résolution autonome des challenges par des agents IA est interdite. Seul ce classement permet de se qualifier pour la finale.\r\n\r\nClassement avec IA :\r\nLes outils d'intelligence artificielle, y compris les agents autonomes capables de résoudre entièrement des challenges, sont autorisés. Ce classement ne permet pas d'accéder à la finale.\r\n\r\n## La grande finale\r\n\r\nLes 80 meilleurs participants éligibles se retrouveront le 16 janvier 2027 sur le campus OTERIA pour une finale en présentiel.\r\n\r\nAu programme :\r\n- Des challenges inédits\r\n- Un challenge exclusif conçu par V2F\r\n- Une épreuve de sécurité matérielle\r\n- La révélation du top 5 à 17h30\r\n- La remise des récompenses\r\n\r\n## Qui peut participer ?\r\n\r\nLe Cyber Ninja CTF est exclusivement réservé aux lycéens.\r\n\r\n- Inscription entièrement gratuite\r\n- Participation à distance pour les qualifications\r\n- Ouvert aux débutants comme aux passionnés\r\n- Participation individuelle\r\n\r\n## Organisation\r\n\r\nLe Cyber Ninja CTF est organisé par OTERIA Cyber School, école spécialisée dans la cybersécurité.\r\n\r\nLes challenges sont conçus par des étudiants et anciens étudiants d'OTERIA.\r\n\r\nSite officiel :\r\nhttps://www.cyber-ninja-ctf.fr/\r\n\r\nInscription :\r\nhttps://www.cyber-ninja-ctf.fr/inscription\r\n\r\nPrêt à relever le défi ? Rejoins Cyber Ninja CTF 2026 et empêche le BLACKOUT !",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "Plus de 1 500 € de lots à remporter pour les 5 meilleurs participants !\r\n\r\n1re place :\r\n- Raspberry Pi / Flipper Zero\r\n- Admissibilité au Bachelor OTERIA\r\n\r\n2e place :\r\n- Kit Arduino\r\n- Admissibilité au Bachelor OTERIA\r\n\r\n3e place :\r\n- Enceinte JBL Clip\r\n- Admissibilité au Bachelor OTERIA\r\n\r\n4e et 5e places :\r\n- Kit OTERIA\r\n\r\nTop 5 :\r\n- T-shirt collector exclusif\r\n\r\nQualifications :\r\nLes 25 premiers du classement des qualifications sont directement admissibles au Bachelor OTERIA.\r\n\r\nLes 80 meilleurs participants du classement sans IA agentique seront invités à participer à la finale en présentiel, le 16 janvier 2027, au campus OTERIA.",
+    "format_id": 1,
+    "onsite": false,
+    "restrictions": "Individual",
+    "url": "https://www.cyber-ninja-ctf.fr/",
+    "public_votable": false
+  },
+  {
+    "organizers": [
+      {
+        "id": 16691,
+        "name": "InfoSecIITR"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3472/",
+    "ctf_id": 49,
+    "weight": 77.38,
+    "duration": {
+      "hours": 0,
+      "days": 1
+    },
+    "live_feed": "",
+    "logo": "https://ctftime.org//media/events/0b4a317ba84bb2bd6e871c5eec6fdb00_1_1.png",
+    "id": 3472,
+    "title": "BackdoorCTF 2026",
+    "start": "2026-12-19T12:00:00+00:00",
+    "participants": 170,
+    "location": "",
+    "finish": "2026-12-20T12:00:00+00:00",
+    "description": "BackdoorCTF is the flagship event of InfoSecIITR.\r\n\r\nCategories will include Pwn, Rev, Web, Crypto, Forensics, Misc\r\n\r\nDiscord invite for the competition is https://discord.gg/TFJRFCuE83\r\n\r\nSupported by our Sponsors:\r\n\r\n<b>Diamond Sponsor:\r\n- Exabite</b> (https://exabite.ai/)\r\n\r\nPlatinum Sponsors:\r\n- Hex-Rays (https://hex-rays.com/)\r\n- Dataflow Security (https://dfsec.com/)\r\n- Netlas (https://netlas.io/)\r\n- TryHackMe (https://tryhackme.com/)\r\n- Knight Squad Academy (<a href=\"https://knightsquad.academy/\">https://knightsquad.academy/</a>)\r\n\r\nGold Sponsors:\r\n- White Knight Labs (https://whiteknightlabs.com/)\r\n- Binary Ninja (<a href=\"https://binary.ninja/\">https://binary.ninja/</a>)\r\n- Campfire Security (https://campfiresecurity.dk/)\r\n\r\nSilver Sponsor:\r\n- Altered Security (https://www.alteredsecurity.com/)\r\n\r\nInfrastructure Sponsored by:\r\n- Google Cloud (<a href=\"https://goo.gle/ctfsponsorship\">goo.gle/ctfsponsorship</a>)\r\n\r\nHappy Hacking!",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "Open (LLM-Assisted) Division:\r\n\r\n• 1st: $625 Cash + 1× IDA Pro Expert-4 License + 1× Binary Ninja License + 1× Netlas Business Voucher (6 months) + 1× Campfire Security Unlimited Access (1 year) + 1× TryHackMe (1 year) + 1× Knight Squad Academy kWAPTA Exam Voucher.\r\n• 2nd: $375 Cash + 1× IDA Pro Expert-4 License + 1× Binary Ninja License + 1× Netlas Business Voucher (6 months) + 1× Campfire Security Unlimited Access (1 year) + 1× TryHackMe (6 months) + 1× Knight Squad Academy kWAPTA Exam Voucher.\r\n• 3rd: $250 Cash + 1× Binary Ninja License + 1× Netlas Business Voucher (6 months) + 1× TryHackMe (1 year) + 1× Knight Squad Academy kMAPTA Exam Voucher + 1× Altered Security CRTP Voucher.\r\n• 4th: 1× TryHackMe (6 months) + 1× Knight Squad Academy kMAPTA Exam Voucher.\r\n• 5th: 1× TryHackMe (3 months) + 1× Knight Squad Academy kMAPTA Exam Voucher.\r\n• 6th: 1× TryHackMe (3 months) + 1× Knight Squad Academy kMAPTA Exam Voucher.\r\n\r\nHuman-Led (Low-LLM Usage) Division:\r\n\r\n• 1st: $500 Cash + 1× IDA Pro Expert-4 License + 1× Netlas Business Voucher (6 months) + 1× TryHackMe (1 year) + 1× WKL Academy Certification (6 months) + 1× Campfire Security Unlimited Access (1 year) + 1× Knight Squad Academy kAIPTA Exam Voucher.\r\n• 2nd: $300 Cash + 1× IDA Pro Expert-4 License + 1× Netlas Business Voucher (6 months) + 1× TryHackMe (1 year) + 1× WKL Academy Certification (6 months) + 1× Campfire Security Unlimited Access (1 year) + 1× Knight Squad Academy kWAPTA Exam Voucher.\r\n• 3rd: $200 Cash + 1× IDA Pro Expert-4 License + 1× WKL Academy Certification (6 months) + 1× Campfire Security Unlimited Access (1 year) + 1× TryHackMe (6 months) + 1× Knight Squad Academy kMAPTA Exam Voucher.\r\n• 4th: 1× TryHackMe (6 months) + 1× Knight Squad Academy kMAPTA Exam Voucher.\r\n• 5th: 1× TryHackMe (3 months) + 1× Knight Squad Academy kMAPTA Exam Voucher.\r\n• 6th: 1× TryHackMe (3 months) + 1× Knight Squad Academy kMAPTA Exam Voucher.\r\n\r\nAdditional Human-Led Division Prizes, sponsored by <a href=\"https://dfsec.com/\">Dataflow Security</a>:\r\n\r\n• Pwn: $125 Cash for the first team to successfully solve all challenges in the Pwn category.\r\n• Rev: $125 Cash for the first team to successfully solve all challenges in the Rev category.",
+    "format_id": 1,
+    "onsite": false,
+    "restrictions": "Open",
+    "url": "https://backdoor.infoseciitr.in/",
+    "public_votable": true
+  }
+]

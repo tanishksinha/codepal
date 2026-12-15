@@ -20,6 +20,7 @@ import {
   getUserNotificationChannels,
   PUBLIC_CHANNEL_COLUMNS,
   reconcileUserContestOutbox,
+  reconcileUserDeadlineOutbox,
   type PublicNotificationChannel,
 } from "@/lib/db/reminders";
 import { isValidDiscordWebhookUrl } from "@/lib/integrations/discord/client";
@@ -62,6 +63,11 @@ const UpdatePrefsSchema = z
     contestMinutesBefore: z
       .array(z.number().int().min(1).max(REMINDER_CONFIG.maxContestOffsetMinutes))
       .max(10),
+    deadlineRemindersEnabled: z.boolean().optional(),
+    deadlineHoursBefore: z
+      .array(z.number().int().min(1).max(REMINDER_CONFIG.maxDeadlineOffsetHours))
+      .max(10)
+      .optional(),
     dailyNudgeTime: TimeOrNullSchema,
     quietStart: TimeOrNullSchema,
     quietEnd: TimeOrNullSchema,
@@ -234,7 +240,10 @@ export async function addDiscordChannel(input: {
     return { ok: false, error: "Failed to save Discord channel." };
   }
 
-  await reconcileUserContestOutbox(auth.user.id);
+  await Promise.all([
+    reconcileUserContestOutbox(auth.user.id),
+    reconcileUserDeadlineOutbox(auth.user.id),
+  ]);
   revalidatePath("/settings");
   return { ok: true, channel: toPublicChannel(data) };
 }
@@ -341,7 +350,10 @@ export async function addEmailChannel(): Promise<
     return { ok: false, error: "Failed to save email channel." };
   }
 
-  await reconcileUserContestOutbox(auth.user.id);
+  await Promise.all([
+    reconcileUserContestOutbox(auth.user.id),
+    reconcileUserDeadlineOutbox(auth.user.id),
+  ]);
   revalidatePath("/settings");
   return { ok: true, channel: toPublicChannel(data) };
 }
@@ -421,7 +433,10 @@ export async function addWebPushChannel(input: {
     return { ok: false, error: "Failed to save browser push channel." };
   }
 
-  await reconcileUserContestOutbox(auth.user.id);
+  await Promise.all([
+    reconcileUserContestOutbox(auth.user.id),
+    reconcileUserDeadlineOutbox(auth.user.id),
+  ]);
   revalidatePath("/settings");
   return { ok: true, channel: toPublicChannel(data) };
 }
@@ -563,7 +578,10 @@ export async function toggleNotificationChannel(input: {
       .eq("status", "pending");
   }
 
-  await reconcileUserContestOutbox(auth.user.id);
+  await Promise.all([
+    reconcileUserContestOutbox(auth.user.id),
+    reconcileUserDeadlineOutbox(auth.user.id),
+  ]);
   revalidatePath("/settings");
   return { ok: true };
 }
@@ -595,6 +613,8 @@ export async function deleteNotificationChannel(input: {
 export async function updateNotificationPrefs(input: {
   contestRemindersEnabled: boolean;
   contestMinutesBefore: number[];
+  deadlineRemindersEnabled?: boolean;
+  deadlineHoursBefore?: number[];
   dailyNudgeTime: string | null;
   quietStart: string | null;
   quietEnd: string | null;
@@ -608,13 +628,23 @@ export async function updateNotificationPrefs(input: {
     return { ok: false, error: firstIssue };
   }
 
-  const uniqueOffsets = [...new Set(parsed.data.contestMinutesBefore)].sort((a, b) => b - a);
+  const uniqueContestOffsets = [...new Set(parsed.data.contestMinutesBefore)].sort((a, b) => b - a);
+  const uniqueDeadlineOffsets = parsed.data.deadlineHoursBefore
+    ? [...new Set(parsed.data.deadlineHoursBefore)].sort((a, b) => b - a)
+    : undefined;
+
   const admin = createSupabaseAdminClient();
   const { error } = await admin.from("notification_prefs").upsert(
     {
       user_id: auth.user.id,
       contest_reminders_enabled: parsed.data.contestRemindersEnabled,
-      contest_minutes_before: uniqueOffsets,
+      contest_minutes_before: uniqueContestOffsets,
+      ...(parsed.data.deadlineRemindersEnabled !== undefined
+        ? { deadline_reminders_enabled: parsed.data.deadlineRemindersEnabled }
+        : {}),
+      ...(uniqueDeadlineOffsets !== undefined
+        ? { deadline_hours_before: uniqueDeadlineOffsets }
+        : {}),
       daily_nudge_time: parsed.data.dailyNudgeTime,
       quiet_start: parsed.data.quietStart,
       quiet_end: parsed.data.quietEnd,
@@ -626,9 +656,13 @@ export async function updateNotificationPrefs(input: {
     return { ok: false, error: "Could not save notification preferences." };
   }
 
-  await reconcileUserContestOutbox(auth.user.id);
+  await Promise.all([
+    reconcileUserContestOutbox(auth.user.id),
+    reconcileUserDeadlineOutbox(auth.user.id),
+  ]);
   revalidatePath("/settings");
   revalidatePath("/contests");
+  revalidatePath("/hackathons");
   return { ok: true };
 }
 

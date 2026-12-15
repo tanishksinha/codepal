@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { BRAND } from "@/config/brand";
+import { reconcileUserContestOutbox, reconcileUserDeadlineOutbox } from "@/lib/db/reminders";
 import { getServerEnv } from "@/env/server";
 import { buildChannelAad, encryptSecret, maskTelegramHint } from "@/lib/crypto/secretbox";
 import { getNotificationsKeyring } from "@/lib/crypto/server-keyring";
@@ -121,6 +122,8 @@ export async function POST(request: NextRequest) {
       last_success_at: nowIso,
     });
   }
+
+  await Promise.all([reconcileUserContestOutbox(userId), reconcileUserDeadlineOutbox(userId)]);
 
   await sendTelegramMessage({
     botToken: env.TELEGRAM_BOT_TOKEN,

@@ -7,6 +7,16 @@ export interface IcsContest {
   durationSeconds: number;
 }
 
+export interface IcsDeadline {
+  id: string;
+  cardId: string;
+  cardTitle: string;
+  cardUrl: string | null;
+  kind: string;
+  label: string;
+  dueAt: string;
+}
+
 function formatIcsUtc(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return (
@@ -105,26 +115,79 @@ export function buildContestIcs(contest: IcsContest, now: Date = new Date()): st
   return `${lines.map(foldIcsLine).join("\r\n")}\r\n`;
 }
 
-export function buildContestsFeedIcs(
-  contests: readonly IcsContest[],
-  now: Date = new Date(),
-): string {
-  const dtstamp = formatIcsUtc(now);
+function buildDeadlineVEventLines(deadline: IcsDeadline, dtstamp: string): string[] {
+  const start = new Date(deadline.dueAt);
+  const end = new Date(start.getTime() + 30 * 60_000);
+  const summary = `[${deadline.cardTitle}] ${deadline.label}`;
+  const descriptionParts = [`Hackathon deadline (${deadline.kind}): ${deadline.label}`];
+  if (deadline.cardUrl) {
+    descriptionParts.push(deadline.cardUrl);
+  }
+
+  const lines = [
+    "BEGIN:VEVENT",
+    `UID:hk-deadline-${deadline.id}@cockpit`,
+    `DTSTAMP:${dtstamp}`,
+    `DTSTART:${formatIcsUtc(start)}`,
+    `DTEND:${formatIcsUtc(end)}`,
+    `SUMMARY:${escapeIcsText(summary)}`,
+    `DESCRIPTION:${escapeIcsText(descriptionParts.join("\n"))}`,
+  ];
+
+  if (deadline.cardUrl) {
+    lines.push(`URL:${deadline.cardUrl}`);
+    lines.push(`LOCATION:${escapeIcsText(deadline.cardUrl)}`);
+  }
+
+  lines.push(
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${escapeIcsText(`${summary} due in 24 hours`)}`,
+    "TRIGGER:-PT24H",
+    "END:VALARM",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${escapeIcsText(`${summary} due in 6 hours`)}`,
+    "TRIGGER:-PT6H",
+    "END:VALARM",
+    "END:VEVENT",
+  );
+
+  return lines;
+}
+
+export function buildPersonalFeedIcs(input: {
+  contests: readonly IcsContest[];
+  deadlines: readonly IcsDeadline[];
+  now?: Date;
+}): string {
+  const dtstamp = formatIcsUtc(input.now ?? new Date());
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     `PRODID:-//${BRAND.name}//Personal Calendar Feed//EN`,
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:${escapeIcsText(`${BRAND.name} Contests`)}`,
+    `X-WR-CALNAME:${escapeIcsText(`${BRAND.name} Schedule`)}`,
   ];
 
-  for (const contest of contests) {
+  for (const contest of input.contests) {
     lines.push(...buildVEventLines(contest, dtstamp, true));
+  }
+
+  for (const deadline of input.deadlines) {
+    lines.push(...buildDeadlineVEventLines(deadline, dtstamp));
   }
 
   lines.push("END:VCALENDAR");
   return `${lines.map(foldIcsLine).join("\r\n")}\r\n`;
+}
+
+export function buildContestsFeedIcs(
+  contests: readonly IcsContest[],
+  now: Date = new Date(),
+): string {
+  return buildPersonalFeedIcs({ contests, deadlines: [], now });
 }
 
 export function buildGoogleCalendarUrl(contest: IcsContest): string {

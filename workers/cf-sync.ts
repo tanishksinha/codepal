@@ -1,10 +1,12 @@
 import "server-only";
+import { syncSharedOpportunities } from "@/lib/db/hackathons";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { runCodeforcesSyncSlice, syncSharedContests, syncSharedProblems } from "@/lib/sync/runner";
 
 export interface CfSyncCronReport {
   contestsSynced: number;
   problemsSynced: number;
+  opportunitiesSynced: number;
   usersProcessed: number;
   errors: number;
 }
@@ -19,6 +21,15 @@ const MAX_USERS_PER_RUN = 15;
 export async function runCfSyncCron(): Promise<CfSyncCronReport> {
   const contestsSynced = await syncSharedContests(false);
   const problemsSynced = await syncSharedProblems(false);
+
+  // Best-effort shared opportunities refresh (6h TTL); never allowed to fail cf-sync.
+  let opportunitiesSynced = 0;
+  try {
+    const oppRes = await syncSharedOpportunities(false);
+    opportunitiesSynced = oppRes.totalUpserted;
+  } catch {
+    opportunitiesSynced = 0;
+  }
 
   const admin = createSupabaseAdminClient();
   const activeCutoff = new Date(Date.now() - ACTIVE_WINDOW_DAYS * 86_400_000).toISOString();
@@ -43,5 +54,5 @@ export async function runCfSyncCron(): Promise<CfSyncCronReport> {
     }
   }
 
-  return { contestsSynced, problemsSynced, usersProcessed, errors };
+  return { contestsSynced, problemsSynced, opportunitiesSynced, usersProcessed, errors };
 }
