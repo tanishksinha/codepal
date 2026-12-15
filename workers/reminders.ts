@@ -68,7 +68,7 @@ export async function generateReminders(now: Date = new Date()): Promise<Generat
     .eq("enabled", true)
     .not("verified_at", "is", null);
 
-  if (chErr || !channelRows || channelRows.length === 0) {
+  if (chErr || channelRows.length === 0) {
     return { usersScanned: 0, planned: 0, upserted: 0 };
   }
 
@@ -223,7 +223,7 @@ export async function dispatchDueReminders(
       p_lease: "2 minutes",
     });
 
-    if (claimErr || !claimedRows || claimedRows.length === 0) {
+    if (claimErr || claimedRows.length === 0) {
       break;
     }
 
@@ -384,11 +384,10 @@ export async function dispatchDueReminders(
             .eq("id", channel.id),
         ]);
 
-        const wasEnabled = channel.enabled;
         channel.failureCount = health.failureCount;
         channel.enabled = health.enabled;
 
-        if (wasEnabled && !health.enabled) {
+        if (!health.enabled) {
           report.channelsDisabled += 1;
         }
         if (retryPlan.status === "pending") {

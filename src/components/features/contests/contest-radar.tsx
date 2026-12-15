@@ -1,13 +1,25 @@
 "use client";
 
 import * as React from "react";
-import { CalendarPlus, Check, Copy, Download, ExternalLink, Rss } from "lucide-react";
+import Link from "next/link";
+import {
+  Bell,
+  BellOff,
+  CalendarPlus,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Rss,
+} from "lucide-react";
+import { setContestReminder } from "@/app/actions/reminders";
 import { CountdownChip } from "@/components/features/contests/countdown-chip";
 import { useCommandCenter } from "@/components/providers/command-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
+import { useToast } from "@/components/ui/toast";
 import {
   formatDuration,
   formatLocalDayHeading,
@@ -23,14 +35,65 @@ export interface ContestRadarProps {
   contests: UpcomingContestRow[];
   timezone: string;
   feedUrl: string;
+  masterContestRemindersEnabled?: boolean;
+  initialReminderOverrides?: Record<number, boolean>;
 }
 
-export function ContestRadar({ contests, timezone, feedUrl }: ContestRadarProps) {
+export function ContestRadar({
+  contests,
+  timezone,
+  feedUrl,
+  masterContestRemindersEnabled = true,
+  initialReminderOverrides = {},
+}: ContestRadarProps) {
   const { isOverlayOpen } = useCommandCenter();
+  const { pushToast } = useToast();
   const [copied, setCopied] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [focusedIndex, setFocusedIndex] = React.useState(0);
+  const [overrides, setOverrides] =
+    React.useState<Record<number, boolean>>(initialReminderOverrides);
+  const [togglingId, setTogglingId] = React.useState<number | null>(null);
   const linkRefs = React.useRef<Map<number, HTMLAnchorElement>>(new Map());
+
+  const isContestReminded = React.useCallback(
+    (contestId: number): boolean => {
+      if (!masterContestRemindersEnabled) return false;
+      return overrides[contestId] ?? true;
+    },
+    [masterContestRemindersEnabled, overrides],
+  );
+
+  const handleToggleReminder = React.useCallback(
+    async (contest: UpcomingContestRow) => {
+      if (!masterContestRemindersEnabled || togglingId === contest.id) return;
+      const currentEnabled = overrides[contest.id] ?? true;
+      const nextEnabled = !currentEnabled;
+      const prevOverrides = overrides;
+
+      setOverrides((prev) => ({ ...prev, [contest.id]: nextEnabled }));
+      setTogglingId(contest.id);
+
+      const res = await setContestReminder({ contestId: contest.id, enabled: nextEnabled });
+      setTogglingId(null);
+
+      if (!res.ok) {
+        setOverrides(prevOverrides);
+        pushToast({
+          title: "Could not update reminder",
+          description: res.error,
+          variant: "danger",
+        });
+        return;
+      }
+
+      pushToast({
+        title: nextEnabled ? "Contest reminder on" : "Contest reminder muted",
+        description: contest.name,
+      });
+    },
+    [masterContestRemindersEnabled, overrides, pushToast, togglingId],
+  );
 
   const filteredContests = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -70,6 +133,9 @@ export function ContestRadar({ contests, timezone, feedUrl }: ContestRadarProps)
           "_blank",
           "noopener,noreferrer",
         );
+      } else if (event.key === "r" && current) {
+        event.preventDefault();
+        void handleToggleReminder(current);
       }
     };
 
@@ -77,7 +143,7 @@ export function ContestRadar({ contests, timezone, feedUrl }: ContestRadarProps)
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [clampedFocusIndex, filteredContests, isOverlayOpen]);
+  }, [clampedFocusIndex, filteredContests, handleToggleReminder, isOverlayOpen]);
 
   const grouped = React.useMemo(() => {
     const groups: Array<{ dayKey: string; heading: string; items: UpcomingContestRow[] }> = [];
@@ -123,12 +189,23 @@ export function ContestRadar({ contests, timezone, feedUrl }: ContestRadarProps)
         state={contests.length === 0 ? "empty" : "ready"}
         action={
           contests.length > 0 ? (
-            <span className="hidden font-mono text-xs text-muted sm:inline">j/k · o · /</span>
+            <span className="hidden font-mono text-xs text-muted sm:inline">j/k · o · r · /</span>
           ) : undefined
         }
         empty={{ message: "No rated rounds this week. Good time to upsolve." }}
       >
         <div className="space-y-4">
+          {!masterContestRemindersEnabled ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-muted">
+              <span>Contest reminders are paused globally in Settings.</span>
+              <Link
+                href="/settings#notifications"
+                className="font-mono text-accent hover:underline"
+              >
+                Enable in Settings
+              </Link>
+            </div>
+          ) : null}
           <div className="flex items-center gap-2">
             <label htmlFor="contests-search" className="sr-only">
               Filter upcoming contests
@@ -204,6 +281,30 @@ export function ContestRadar({ contests, timezone, feedUrl }: ContestRadarProps)
 
                       <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                         <CountdownChip startTimeIso={contest.startTime} />
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={isContestReminded(contest.id) ? "secondary" : "ghost"}
+                          aria-pressed={isContestReminded(contest.id)}
+                          disabled={!masterContestRemindersEnabled || togglingId === contest.id}
+                          data-testid={`contest-remind-${String(contest.id)}`}
+                          onClick={() => {
+                            void handleToggleReminder(contest);
+                          }}
+                        >
+                          {isContestReminded(contest.id) ? (
+                            <>
+                              <Bell aria-hidden="true" className="size-3.5 text-accent" />
+                              <span>Remind me</span>
+                            </>
+                          ) : (
+                            <>
+                              <BellOff aria-hidden="true" className="size-3.5 text-muted" />
+                              <span>Muted</span>
+                            </>
+                          )}
+                        </Button>
 
                         <Button asChild size="sm" variant="secondary">
                           <a href={icsUrl} download={`cf-${String(contest.id)}.ics`}>

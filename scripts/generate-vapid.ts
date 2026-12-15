@@ -1,6 +1,6 @@
-import webpush from "web-push";
+import { generateVAPIDKeys } from "web-push";
 
-const keys = webpush.generateVAPIDKeys();
+const keys = generateVAPIDKeys();
 process.stdout.write(
   [
     "# Copy these into .env.local (never commit private keys):",

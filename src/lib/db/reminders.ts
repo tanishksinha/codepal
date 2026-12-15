@@ -1,7 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { REMINDER_CONFIG, type ChannelType } from "@/config/reminders";
-import { getClientEnv } from "@/env/client";
 import type { Database, Json } from "@/lib/db/types";
 import {
   planContestReminders,
@@ -61,7 +60,7 @@ export async function getUserNotificationChannels(
     .eq("user_id", userId)
     .order("created_at", { ascending: true });
 
-  if (error || !data) return [];
+  if (error) return [];
 
   return data.map((row) => ({
     id: row.id,
@@ -113,7 +112,7 @@ export async function getUserContestReminderOverrides(
     .select("contest_id, enabled")
     .eq("user_id", userId);
 
-  if (error || !data) return {};
+  if (error) return {};
 
   const map: Record<number, boolean> = {};
   for (const row of data) {
@@ -227,7 +226,5 @@ export async function reconcileUserContestOutbox(
     p_rows: rpcPayload as unknown as Json,
   });
 
-  // Also ensure siteUrl env stays validated at server boot where used
-  void getClientEnv;
   return typeof affected === "number" ? affected : planned.length;
 }

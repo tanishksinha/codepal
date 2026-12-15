@@ -3,7 +3,6 @@ import { BRAND } from "@/config/brand";
 import { getServerEnv } from "@/env/server";
 import { buildChannelAad, encryptSecret, maskTelegramHint } from "@/lib/crypto/secretbox";
 import { getNotificationsKeyring } from "@/lib/crypto/server-keyring";
-import type { Json } from "@/lib/db/types";
 import {
   extractTelegramStartToken,
   sendTelegramMessage,
@@ -99,7 +98,7 @@ export async function POST(request: NextRequest) {
     await admin
       .from("notification_channels")
       .update({
-        config: encrypted as unknown as NonNullable<Json>,
+        config: { ...encrypted },
         hint,
         verified_at: nowIso,
         enabled: true,
@@ -113,7 +112,7 @@ export async function POST(request: NextRequest) {
     await admin.from("notification_channels").insert({
       user_id: userId,
       type: "telegram",
-      config: encrypted as unknown as NonNullable<Json>,
+      config: { ...encrypted },
       hint,
       verified_at: nowIso,
       enabled: true,

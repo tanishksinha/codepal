@@ -13,10 +13,10 @@ import type { ChannelAdapter, ChannelAvailability, ReminderMessage, SendResult }
 export type { ChannelAdapter, ChannelAvailability, ReminderMessage, SendResult } from "./types";
 
 const ADAPTERS: Record<ChannelType, ChannelAdapter> = {
-  telegram: telegramAdapter as ChannelAdapter,
-  discord: discordAdapter as ChannelAdapter,
-  email: emailAdapter as ChannelAdapter,
-  webpush: webPushAdapter as ChannelAdapter,
+  telegram: telegramAdapter,
+  discord: discordAdapter,
+  email: emailAdapter,
+  webpush: webPushAdapter,
 };
 
 export function getChannelAdapter(type: ChannelType): ChannelAdapter {

@@ -2,25 +2,46 @@
 
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
 import { rotatePersonalIcsToken, setShowTrioTags } from "@/app/actions/trio";
+import {
+  NotificationsPanel,
+  type AccountEmailState,
+} from "@/components/features/settings/notifications-panel";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { useToast } from "@/components/ui/toast";
+import type { NotificationPrefsView, PublicNotificationChannel } from "@/lib/db/reminders";
 import type { DailyTrioBundle } from "@/lib/db/trio";
+import type { ChannelAvailability } from "@/lib/notify/types";
 import { PALETTE_QUERY_KEY, TRIO_QUERY_KEY } from "@/lib/query-keys";
 
 export interface SettingsPanelProps {
   initialShowTrioTags: boolean;
   initialFeedUrl: string;
+  initialChannels: PublicNotificationChannel[];
+  initialPrefs: NotificationPrefsView;
+  availability: ChannelAvailability;
+  accountEmailState: AccountEmailState;
+  timezone: string;
 }
 
-export function SettingsPanel({ initialShowTrioTags, initialFeedUrl }: SettingsPanelProps) {
+export function SettingsPanel({
+  initialShowTrioTags,
+  initialFeedUrl,
+  initialChannels,
+  initialPrefs,
+  availability,
+  accountEmailState,
+  timezone,
+}: SettingsPanelProps) {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const [showTags, setShowTags] = React.useState(initialShowTrioTags);
   const [savingTags, setSavingTags] = React.useState(false);
   const [feedUrl, setFeedUrl] = React.useState(initialFeedUrl);
+  const [copiedFeed, setCopiedFeed] = React.useState(false);
+  const [confirmingRotate, setConfirmingRotate] = React.useState(false);
   const [rotating, setRotating] = React.useState(false);
 
   async function handleToggleTags() {
@@ -50,11 +71,24 @@ export function SettingsPanel({ initialShowTrioTags, initialFeedUrl }: SettingsP
     pushToast({ title: next ? "Daily Trio tags visible" : "Daily Trio tags hidden" });
   }
 
+  async function handleCopyFeed() {
+    try {
+      await navigator.clipboard.writeText(feedUrl);
+      setCopiedFeed(true);
+      window.setTimeout(() => {
+        setCopiedFeed(false);
+      }, 2500);
+    } catch {
+      // Clipboard may be blocked in headless contexts; input stays selectable.
+    }
+  }
+
   async function handleRotateToken() {
     if (rotating) return;
     setRotating(true);
     const res = await rotatePersonalIcsToken();
     setRotating(false);
+    setConfirmingRotate(false);
 
     if (!res.ok) {
       pushToast({
@@ -74,7 +108,101 @@ export function SettingsPanel({ initialShowTrioTags, initialFeedUrl }: SettingsP
   }
 
   return (
-    <div data-page="settings" className="grid max-w-3xl gap-4">
+    <div data-page="settings" className="grid max-w-4xl gap-4">
+      <NotificationsPanel
+        initialChannels={initialChannels}
+        initialPrefs={initialPrefs}
+        availability={availability}
+        accountEmailState={accountEmailState}
+        timezone={timezone}
+      />
+
+      <Panel title="Calendar feed">
+        <div className="space-y-3">
+          <p className="text-xs text-muted">
+            Your personal <code className="font-mono text-text">.ics</code> feed includes upcoming
+            contests you have not muted. Rotating the token immediately revokes the previous URL.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="settings-ics-feed" className="sr-only">
+              Personal calendar feed URL
+            </label>
+            <input
+              id="settings-ics-feed"
+              readOnly
+              value={feedUrl}
+              onFocus={(e) => {
+                e.currentTarget.select();
+              }}
+              className="min-h-9 min-w-0 flex-1 rounded-md border border-border bg-bg px-2.5 py-1.5 font-mono text-xs text-text focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              data-testid="settings-copy-ics"
+              onClick={() => {
+                void handleCopyFeed();
+              }}
+            >
+              {copiedFeed ? (
+                <>
+                  <Check aria-hidden="true" className="size-3.5 text-success" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy aria-hidden="true" className="size-3.5" />
+                  <span>Copy URL</span>
+                </>
+              )}
+            </Button>
+
+            {confirmingRotate ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  disabled={rotating}
+                  data-testid="settings-confirm-rotate-ics"
+                  onClick={() => {
+                    void handleRotateToken();
+                  }}
+                >
+                  <KeyRound aria-hidden="true" className="size-3.5" />
+                  <span>{rotating ? "Rotating…" : "Confirm rotate"}</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={rotating}
+                  onClick={() => {
+                    setConfirmingRotate(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                data-testid="settings-rotate-ics"
+                onClick={() => {
+                  setConfirmingRotate(true);
+                }}
+              >
+                <KeyRound aria-hidden="true" className="size-3.5" />
+                <span>Rotate token</span>
+              </Button>
+            )}
+          </div>
+        </div>
+      </Panel>
+
       <Panel title="Daily Trio">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
@@ -106,41 +234,6 @@ export function SettingsPanel({ initialShowTrioTags, initialFeedUrl }: SettingsP
               </>
             )}
           </Button>
-        </div>
-      </Panel>
-
-      <Panel title="Calendar feed">
-        <div className="space-y-3">
-          <p className="text-xs text-muted">
-            Rotating your feed token immediately revokes the previous URL.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="settings-ics-feed" className="sr-only">
-              Personal calendar feed URL
-            </label>
-            <input
-              id="settings-ics-feed"
-              readOnly
-              value={feedUrl}
-              onFocus={(e) => {
-                e.currentTarget.select();
-              }}
-              className="min-h-9 min-w-0 flex-1 rounded-md border border-border bg-bg px-2.5 py-1.5 font-mono text-xs text-text focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={rotating}
-              data-testid="settings-rotate-ics"
-              onClick={() => {
-                void handleRotateToken();
-              }}
-            >
-              <KeyRound aria-hidden="true" className="size-3.5" />
-              <span>{rotating ? "Rotating…" : "Rotate token"}</span>
-            </Button>
-          </div>
         </div>
       </Panel>
     </div>

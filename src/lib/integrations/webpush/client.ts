@@ -1,5 +1,5 @@
 import "server-only";
-import webpush from "web-push";
+import { sendNotification } from "web-push";
 import { z } from "zod";
 import { isPrivateOrLoopbackHost } from "@/lib/net/provider-limiters";
 import type { SlotLimiter } from "@/lib/net/slot-limiter";
@@ -79,7 +79,7 @@ export async function sendWebPushNotification(input: {
   }
 
   try {
-    await webpush.sendNotification(input.subscription, JSON.stringify(input.payload), {
+    await sendNotification(input.subscription, JSON.stringify(input.payload), {
       TTL: 300,
       timeout: REQUEST_TIMEOUT_MS,
       vapidDetails: {
