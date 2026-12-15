@@ -257,10 +257,29 @@ export async function reconcileUserUpsolve(userId: string): Promise<void> {
   }
 }
 
+export interface AcquiredSyncLease {
+  outcome: "acquired";
+  handle: string | null;
+  cursor: SyncCursor;
+  leaseUntil: string;
+}
+
+export type AcquireSyncLeaseResult =
+  | AcquiredSyncLease
+  | {
+      outcome: "skipped_fresh";
+      cursor: SyncCursor | null;
+      lastSyncedAt: string | null;
+      errorCode: null;
+    }
+  | { outcome: "skipped_locked"; cursor: SyncCursor | null; errorCode: null }
+  | { outcome: "error"; cursor: null; errorCode: string };
+
 export interface RunSyncSliceOptions {
   budgetMs?: number;
   force?: boolean;
   pageSize?: number;
+  preacquiredLease?: AcquiredSyncLease;
 }
 
 export interface RunSyncSliceResult {
@@ -281,7 +300,7 @@ async function saveSyncState(
   },
 ): Promise<void> {
   const admin = createSupabaseAdminClient();
-  await admin.from("sync_state").upsert(
+  const { error } = await admin.from("sync_state").upsert(
     {
       user_id: userId,
       source: SOURCE,
@@ -290,20 +309,21 @@ async function saveSyncState(
     },
     { onConflict: "user_id,source" },
   );
+  if (error) {
+    throw new Error(`Failed to persist sync_state: ${error.message}`);
+  }
 }
 
 /**
- * Resumable Codeforces sync slice.
- * Acquires a time-bounded lease in sync_state, advances step-by-step within `budgetMs`,
- * persists progress after every API call, and reconciles the upsolve queue after each submission page.
+ * Synchronously validates freshness/lock state and writes status='running' + a live lease
+ * into sync_state so callers (such as POST /api/sync) can return 202 without any race window
+ * where a subsequent GET /api/sync observes stale 'idle' before after() begins.
  */
-export async function runCodeforcesSyncSlice(
+export async function acquireCodeforcesSyncLease(
   userId: string,
-  options: RunSyncSliceOptions = {},
-): Promise<RunSyncSliceResult> {
+  options: { force?: boolean } = {},
+): Promise<AcquireSyncLeaseResult> {
   const admin = createSupabaseAdminClient();
-  const startedAt = Date.now();
-  const budgetMs = options.budgetMs ?? 42_000;
   const force = options.force ?? false;
 
   const { data: profile } = await admin
@@ -345,6 +365,7 @@ export async function runCodeforcesSyncSlice(
       return {
         outcome: "skipped_fresh",
         cursor: parseSyncCursor(existingState.cursor),
+        lastSyncedAt: existingState.last_synced_at,
         errorCode: null,
       };
     }
@@ -376,6 +397,41 @@ export async function runCodeforcesSyncSlice(
     cursor,
     lease_until: leaseUntil,
   });
+
+  return {
+    outcome: "acquired",
+    handle: profile.cf_handle,
+    cursor,
+    leaseUntil,
+  };
+}
+
+/**
+ * Resumable Codeforces sync slice.
+ * Acquires a time-bounded lease in sync_state (or reuses a synchronously pre-acquired lease),
+ * advances step-by-step within `budgetMs`, persists progress after every API call, and reconciles
+ * the upsolve queue after each submission page.
+ */
+export async function runCodeforcesSyncSlice(
+  userId: string,
+  options: RunSyncSliceOptions = {},
+): Promise<RunSyncSliceResult> {
+  const admin = createSupabaseAdminClient();
+  const startedAt = Date.now();
+  const budgetMs = options.budgetMs ?? 42_000;
+  const force = options.force ?? false;
+
+  const lease = options.preacquiredLease ?? (await acquireCodeforcesSyncLease(userId, { force }));
+  if (lease.outcome !== "acquired") {
+    return {
+      outcome: lease.outcome,
+      cursor: lease.cursor,
+      errorCode: lease.errorCode,
+    };
+  }
+
+  const cfHandle = lease.handle;
+  let cursor = lease.cursor;
 
   const client = getCodeforcesClient();
 
@@ -521,10 +577,9 @@ export async function runCodeforcesSyncSlice(
         });
 
         await saveSyncState(userId, {
-          status: cursor.step === "done" ? "idle" : "running",
+          status: "running",
           cursor,
-          lease_until:
-            cursor.step === "done" ? null : new Date(Date.now() + LEASE_MS).toISOString(),
+          lease_until: new Date(Date.now() + LEASE_MS).toISOString(),
         });
         continue;
       }
@@ -533,7 +588,7 @@ export async function runCodeforcesSyncSlice(
       cursor = { ...cursor, step: "done" };
     }
 
-    if (profile.cf_handle) {
+    if (cfHandle) {
       await reconcileUserUpsolve(userId);
       await reconcileUserDailyTrio(userId);
     }
