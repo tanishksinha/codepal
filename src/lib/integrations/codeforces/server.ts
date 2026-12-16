@@ -4,7 +4,12 @@ import { type CacheResult, getOrFetch, RedisCacheStore } from "@/lib/net/cache";
 import { getRedis } from "@/lib/net/redis";
 import { RedisSlotStore, SlotLimiter } from "@/lib/net/slot-limiter";
 import { CF_SLOT_INTERVAL_MS, CodeforcesClient } from "./client";
-import { type CfUser, CfUserSchema } from "./schemas";
+import {
+  type CfRatingChange,
+  CfRatingChangeListSchema,
+  type CfUser,
+  CfUserSchema,
+} from "./schemas";
 
 /** Cache durations from SPEC section 5 (in seconds). */
 export const CF_CACHE_TTL_SECONDS = {
@@ -54,6 +59,22 @@ export function getCachedCfUserInfo(handle: string): Promise<CacheResult<CfUser>
     schema: CfUserSchema,
     store: getCodeforcesCacheStore(),
     fetcher: () => client.userInfo(handle.trim()),
+  });
+}
+
+/**
+ * Fetches `user.rating` with a 1-hour Redis cache so activity rebuilds do not
+ * spend an extra Codeforces API slot right after sync.
+ */
+export function getCachedCfUserRating(handle: string): Promise<CacheResult<CfRatingChange[]>> {
+  const normalized = handle.trim().toLowerCase();
+  const client = getCodeforcesClient();
+  return getOrFetch(`cf:user.rating:${normalized}`, {
+    freshSeconds: CF_CACHE_TTL_SECONDS.userInfo,
+    staleSeconds: CF_CACHE_TTL_SECONDS.userInfo * 6,
+    schema: CfRatingChangeListSchema,
+    store: getCodeforcesCacheStore(),
+    fetcher: () => client.userRating(handle.trim()),
   });
 }
 

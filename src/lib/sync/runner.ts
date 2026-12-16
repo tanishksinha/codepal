@@ -1,14 +1,17 @@
 import "server-only";
+import { rebuildCodeforcesActivity } from "@/lib/db/activity";
 import { reconcileUserDailyTrio } from "@/lib/db/trio";
 import type { Json } from "@/lib/db/types";
 import {
   CfHandleNotFoundError,
   CfRateLimitedError,
   CfUnavailableError,
+  type CfRatingChange,
 } from "@/lib/integrations/codeforces";
 import {
   CF_CACHE_TTL_SECONDS,
   getCachedCfUserInfo,
+  getCachedCfUserRating,
   getCodeforcesClient,
   isSharedCacheFresh,
   markSharedCacheFresh,
@@ -432,6 +435,7 @@ export async function runCodeforcesSyncSlice(
 
   const cfHandle = lease.handle;
   let cursor = lease.cursor;
+  let fetchedRatingChanges: readonly CfRatingChange[] | undefined;
 
   const client = getCodeforcesClient();
 
@@ -459,7 +463,9 @@ export async function runCodeforcesSyncSlice(
 
       if (cursor.step === "user" && cursor.handle) {
         const infoRes = await getCachedCfUserInfo(cursor.handle);
-        const ratings = await client.userRating(cursor.handle);
+        const ratingRes = await getCachedCfUserRating(cursor.handle);
+        const ratings = ratingRes.value;
+        fetchedRatingChanges = ratings;
         const latestChange = ratings.length > 0 ? ratings[ratings.length - 1] : undefined;
         const effectiveRating = latestChange?.newRating ?? infoRes.value.rating ?? null;
 
@@ -591,6 +597,7 @@ export async function runCodeforcesSyncSlice(
     if (cfHandle) {
       await reconcileUserUpsolve(userId);
       await reconcileUserDailyTrio(userId);
+      await rebuildCodeforcesActivity(userId, { ratingChanges: fetchedRatingChanges });
     }
 
     const doneIso = new Date().toISOString();

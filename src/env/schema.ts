@@ -71,6 +71,12 @@ export const ServerEnvSchema = z.object({
     .url()
     .transform((val) => val.replace(/\/+$/, ""))
     .optional(),
+  // Phase 5: GitHub contribution calendar (optional; public data fine-grained PAT)
+  GITHUB_TOKEN: z.string().min(1).optional(),
+  GITHUB_API_BASE: z
+    .url()
+    .transform((val) => val.replace(/\/+$/, ""))
+    .optional(),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
@@ -90,6 +96,12 @@ export function parseServerEnv(raw: Record<string, string | undefined>): ServerE
         `Invalid server environment variables: ${forbidden.join(", ")} not permitted in production or Vercel environments.`,
       );
     }
+  }
+
+  if (raw.VERCEL_ENV?.trim() && raw.GITHUB_API_BASE?.trim()) {
+    throw new Error(
+      "Invalid server environment variables: GITHUB_API_BASE not permitted in Vercel environments.",
+    );
   }
 
   const parsed = ServerEnvSchema.safeParse({
@@ -115,6 +127,8 @@ export function parseServerEnv(raw: Record<string, string | undefined>): ServerE
     CTFTIME_API_BASE: raw.CTFTIME_API_BASE || undefined,
     DEVPOST_API_BASE: raw.DEVPOST_API_BASE || undefined,
     UNFURL_ALLOW_ORIGIN: raw.UNFURL_ALLOW_ORIGIN || undefined,
+    GITHUB_TOKEN: raw.GITHUB_TOKEN || undefined,
+    GITHUB_API_BASE: raw.GITHUB_API_BASE || undefined,
   });
 
   if (!parsed.success) {

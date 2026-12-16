@@ -8,6 +8,7 @@ import { checkRouteRateLimit } from "@/lib/net/ratelimit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { acquireCodeforcesSyncLease, runCodeforcesSyncSlice } from "@/lib/sync/runner";
+import { syncGithubActivityForUser } from "@/lib/sync/github";
 import { formatSyncProgressLine, parseSyncCursor } from "@/lib/sync/state-machine";
 
 export const maxDuration = 60;
@@ -148,6 +149,17 @@ export async function POST(request: NextRequest) {
   const lease = await acquireCodeforcesSyncLease(user.id, { force: mode === "manual" });
 
   if (lease.outcome === "skipped_fresh") {
+    // Even when Codeforces is fresh, still check lazy GitHub refresh if configured.
+    const { data: ghProfile } = await admin
+      .from("profiles")
+      .select("github_username")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (ghProfile?.github_username) {
+      after(async () => {
+        await syncGithubActivityForUser(user.id, { force: false });
+      });
+    }
     return NextResponse.json({
       accepted: false,
       status: "fresh",
@@ -183,6 +195,7 @@ export async function POST(request: NextRequest) {
       force: mode === "manual",
       preacquiredLease: lease,
     });
+    await syncGithubActivityForUser(user.id, { force: mode === "manual" });
   });
 
   return NextResponse.json({ accepted: true, status: "running" }, { status: 202 });
