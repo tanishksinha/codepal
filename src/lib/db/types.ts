@@ -3,6 +3,46 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      activity_events: {
+        Row: {
+          created_at: string;
+          day: string;
+          id: string;
+          kind: string;
+          meta: NonNullable<Json>;
+          points: number;
+          ref: string;
+          source: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          day: string;
+          id?: string;
+          kind: string;
+          meta?: NonNullable<Json>;
+          points: number;
+          ref: string;
+          source: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          day?: string;
+          id?: string;
+          kind?: string;
+          meta?: NonNullable<Json>;
+          points?: number;
+          ref?: string;
+          source?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       card_checklist: {
         Row: {
           card_id: string;
@@ -565,6 +605,7 @@ export type Database = {
           deadline_reminders_enabled: boolean;
           quiet_end: string | null;
           quiet_start: string | null;
+          streak_nudge_time: string | null;
           updated_at: string;
           user_id: string;
         };
@@ -578,6 +619,7 @@ export type Database = {
           deadline_reminders_enabled?: boolean;
           quiet_end?: string | null;
           quiet_start?: string | null;
+          streak_nudge_time?: string | null;
           updated_at?: string;
           user_id: string;
         };
@@ -590,6 +632,7 @@ export type Database = {
           deadline_reminders_enabled?: boolean;
           quiet_end?: string | null;
           quiet_start?: string | null;
+          streak_nudge_time?: string | null;
           updated_at?: string;
           user_id?: string;
         };
@@ -660,6 +703,7 @@ export type Database = {
           cf_max_rating: number | null;
           cf_rank: string | null;
           cf_rating: number | null;
+          cockpit_density: boolean;
           created_at: string;
           default_rating: number;
           display_name: string;
@@ -682,6 +726,7 @@ export type Database = {
           cf_max_rating?: number | null;
           cf_rank?: string | null;
           cf_rating?: number | null;
+          cockpit_density?: boolean;
           created_at?: string;
           default_rating?: number;
           display_name?: string;
@@ -703,6 +748,7 @@ export type Database = {
           cf_max_rating?: number | null;
           cf_rank?: string | null;
           cf_rating?: number | null;
+          cockpit_density?: boolean;
           created_at?: string;
           default_rating?: number;
           display_name?: string;
@@ -717,6 +763,40 @@ export type Database = {
           upsolve_history_days?: number;
           upsolve_visible_cap?: number;
           upsolve_window?: number;
+        };
+        Relationships: [];
+      };
+      streak_protections: {
+        Row: {
+          created_at: string;
+          end_day: string | null;
+          id: string;
+          kind: string;
+          note: string | null;
+          start_day: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          end_day?: string | null;
+          id?: string;
+          kind: string;
+          note?: string | null;
+          start_day: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          end_day?: string | null;
+          id?: string;
+          kind?: string;
+          note?: string | null;
+          start_day?: string;
+          updated_at?: string;
+          user_id?: string;
         };
         Relationships: [];
       };
@@ -845,6 +925,25 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      apply_streak_freeze: {
+        Args: { p_day: string; p_month_cap?: number; p_user_id: string };
+        Returns: {
+          created_at: string;
+          end_day: string | null;
+          id: string;
+          kind: string;
+          note: string | null;
+          start_day: string;
+          updated_at: string;
+          user_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "streak_protections";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       claim_due_notifications: {
         Args: { p_lease?: string; p_limit?: number };
         Returns: {
