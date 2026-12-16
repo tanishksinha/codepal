@@ -2,8 +2,19 @@
 
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Columns3, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Columns3,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
+import { deleteMyAccount } from "@/app/actions/account";
 import { updateProfileActivitySettings } from "@/app/actions/activity";
 import { rotatePersonalIcsToken, setShowTrioTags } from "@/app/actions/trio";
 import {
@@ -56,6 +67,9 @@ export function SettingsPanel({
   const [copiedFeed, setCopiedFeed] = React.useState(false);
   const [confirmingRotate, setConfirmingRotate] = React.useState(false);
   const [rotating, setRotating] = React.useState(false);
+  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = React.useState("");
+  const [deletingAccount, setDeletingAccount] = React.useState(false);
 
   async function handleSaveProfileSettings(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -163,6 +177,24 @@ export function SettingsPanel({
       title: "Calendar feed token rotated",
       description: "Re-subscribe in your calendar app with the new URL.",
     });
+  }
+
+  async function handleDeleteAccount(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (deletingAccount) return;
+    setDeletingAccount(true);
+    const res = await deleteMyAccount({ confirmation: deleteConfirmText.trim() });
+    if (!res.ok) {
+      setDeletingAccount(false);
+      pushToast({
+        title: "Could not delete account",
+        description: res.error,
+        variant: "danger",
+      });
+      return;
+    }
+    router.replace("/");
+    router.refresh();
   }
 
   return (
@@ -385,6 +417,112 @@ export function SettingsPanel({
               </>
             )}
           </Button>
+        </div>
+      </Panel>
+
+      <Panel title="Data & account">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-text">Export my data</p>
+              <p className="text-xs text-muted">
+                Download your profile, submissions, upsolve queue, Daily Trio, hackathons,
+                reminders, and activity log as JSON. Notification channel secrets are exported as
+                masked hints only, and your personal calendar token is omitted.
+              </p>
+            </div>
+            <Button asChild size="sm" variant="secondary" data-testid="settings-export-data">
+              <a href="/api/export" download>
+                <Download aria-hidden="true" className="size-3.5" />
+                <span>Export JSON</span>
+              </a>
+            </Button>
+          </div>
+
+          <div className="space-y-3 border-t border-border pt-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="flex items-center gap-1.5 text-sm font-medium text-danger">
+                  <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Delete account</span>
+                </p>
+                <p className="text-xs text-muted">
+                  Permanently remove your Cockpit account and all associated data across every
+                  table. This cannot be undone.
+                </p>
+              </div>
+              {!confirmingDelete ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  data-testid="settings-delete-account-trigger"
+                  onClick={() => {
+                    setConfirmingDelete(true);
+                  }}
+                >
+                  <Trash2 aria-hidden="true" className="size-3.5" />
+                  <span>Delete account</span>
+                </Button>
+              ) : null}
+            </div>
+
+            {confirmingDelete ? (
+              <form
+                onSubmit={(e) => {
+                  void handleDeleteAccount(e);
+                }}
+                data-testid="settings-delete-account-form"
+                className="space-y-3 rounded-md border border-danger/40 bg-danger/5 p-3"
+              >
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="settings-delete-confirm"
+                    className="block text-xs font-medium text-text"
+                  >
+                    Type <code className="font-mono font-semibold text-danger">DELETE</code> to
+                    confirm permanent account deletion
+                  </label>
+                  <Input
+                    id="settings-delete-confirm"
+                    type="text"
+                    value={deleteConfirmText}
+                    onChange={(e) => {
+                      setDeleteConfirmText(e.target.value);
+                    }}
+                    placeholder="DELETE"
+                    autoComplete="off"
+                    data-testid="settings-delete-confirm-input"
+                    className="max-w-xs font-mono text-xs"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="danger"
+                    disabled={deletingAccount}
+                    data-testid="settings-delete-confirm-submit"
+                  >
+                    <Trash2 aria-hidden="true" className="size-3.5" />
+                    <span>{deletingAccount ? "Deleting…" : "Permanently delete account"}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={deletingAccount}
+                    onClick={() => {
+                      setConfirmingDelete(false);
+                      setDeleteConfirmText("");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+          </div>
         </div>
       </Panel>
     </div>

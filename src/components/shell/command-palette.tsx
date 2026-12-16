@@ -438,6 +438,27 @@ export function CommandPalette() {
         run: navigateTo("/hackathons?add=link"),
       },
       {
+        id: "action:export-data",
+        group: "actions",
+        title: "Export my data",
+        subtitle: "Download all your Cockpit data as JSON (masked hints, no calendar token)",
+        aliases: ["export"],
+        keywords: ["export", "json", "download", "backup", "data"],
+        icon: Download,
+        run: () => {
+          const link = document.createElement("a");
+          link.href = "/api/export";
+          link.download = "";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          pushToast({
+            title: "Exporting your data",
+            description: "Your JSON download will start shortly.",
+          });
+        },
+      },
+      {
         id: "action:shortcuts",
         group: "actions",
         title: "Keyboard shortcuts",
