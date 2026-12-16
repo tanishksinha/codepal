@@ -49,7 +49,7 @@ export function Panel({
       aria-busy={state === "loading" ? "true" : undefined}
       style={gridArea ? { ...style, gridArea } : style}
       className={cn(
-        "flex flex-col rounded-lg border border-border bg-surface text-text",
+        "flex min-w-0 flex-col rounded-lg border border-border bg-surface text-text",
         className,
       )}
       {...props}
@@ -61,7 +61,7 @@ export function Panel({
         {action ? <div className="flex items-center gap-2">{action}</div> : null}
       </header>
 
-      <div className="flex-1 p-4">
+      <div className="min-w-0 flex-1 p-4">
         {state === "loading" ? (
           (skeleton ?? (
             <div className="space-y-2" data-testid="default-panel-skeleton">

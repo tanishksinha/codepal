@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
@@ -27,6 +28,8 @@ interface CommandCenterContextValue {
   setPaletteOpen: React.Dispatch<React.SetStateAction<boolean>>;
   shortcutsOpen: boolean;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  logActivityOpen: boolean;
+  setLogActivityOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isOverlayOpen: boolean;
   focusedUpsolve: FocusedUpsolveContext | null;
   setFocusedUpsolve: (ctx: FocusedUpsolveContext | null) => void;
@@ -55,6 +58,14 @@ const LazyShortcutHelpSheet = dynamic(
   { ssr: false },
 );
 
+const LazyLogActivityDialog = dynamic(
+  () =>
+    import("@/components/features/activity/log-activity-dialog").then(
+      (mod) => mod.LogActivityDialog,
+    ),
+  { ssr: false },
+);
+
 async function fetchPaletteDataForCache(): Promise<PalettePayload> {
   const res = await fetch("/api/palette", { cache: "no-store" });
   if (!res.ok) {
@@ -70,6 +81,7 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
 
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
+  const [logActivityOpen, setLogActivityOpen] = React.useState(false);
   const [overlaysPreloaded, setOverlaysPreloaded] = React.useState(false);
   const [focusedEntry, setFocusedEntry] = React.useState<{
     pathname: string;
@@ -114,17 +126,17 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
           () => {
             preloadOverlays();
           },
-          { timeout: 1200 },
+          { timeout: 500 },
         );
       } else {
         timerId = window.setTimeout(() => {
           preloadOverlays();
-        }, 300);
+        }, 100);
       }
     };
 
     if (document.readyState === "complete") {
-      timerId = window.setTimeout(scheduleIdlePreload, 300);
+      timerId = window.setTimeout(scheduleIdlePreload, 100);
       return () => {
         if (idleId !== null && typeof window.cancelIdleCallback === "function") {
           window.cancelIdleCallback(idleId);
@@ -134,7 +146,7 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
     }
 
     const onLoad = () => {
-      timerId = window.setTimeout(scheduleIdlePreload, 300);
+      timerId = window.setTimeout(scheduleIdlePreload, 100);
     };
     window.addEventListener("load", onLoad, { once: true });
     return () => {
@@ -154,9 +166,11 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         preloadOverlays();
-        setShortcutsOpen(false);
-        setPaletteOpen((prev) => !prev);
         chordRef.current = INITIAL_CHORD_STATE;
+        flushSync(() => {
+          setShortcutsOpen(false);
+          setPaletteOpen((prev) => !prev);
+        });
         return;
       }
 
@@ -166,6 +180,8 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
           setPaletteOpen(false);
         } else if (shortcutsOpen) {
           setShortcutsOpen(false);
+        } else if (logActivityOpen) {
+          setLogActivityOpen(false);
         }
         return;
       }
@@ -173,7 +189,7 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
       // Suppress all unmodified single-key shortcuts while typing in a field or while a dialog is open.
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (isEditableTarget(event.target)) return;
-      if (paletteOpen || shortcutsOpen) return;
+      if (paletteOpen || shortcutsOpen || logActivityOpen) return;
 
       if (event.key === "?") {
         event.preventDefault();
@@ -205,9 +221,9 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [paletteOpen, preloadOverlays, router, shortcutsOpen]);
+  }, [logActivityOpen, paletteOpen, preloadOverlays, router, shortcutsOpen]);
 
-  const isOverlayOpen = paletteOpen || shortcutsOpen;
+  const isOverlayOpen = paletteOpen || shortcutsOpen || logActivityOpen;
   const shouldRenderOverlays = overlaysPreloaded || paletteOpen || shortcutsOpen;
 
   const value = React.useMemo<CommandCenterContextValue>(
@@ -216,22 +232,31 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
       setPaletteOpen,
       shortcutsOpen,
       setShortcutsOpen,
+      logActivityOpen,
+      setLogActivityOpen,
       isOverlayOpen,
       focusedUpsolve,
       setFocusedUpsolve,
       preloadOverlays,
     }),
-    [paletteOpen, shortcutsOpen, isOverlayOpen, focusedUpsolve, setFocusedUpsolve, preloadOverlays],
+    [
+      paletteOpen,
+      shortcutsOpen,
+      logActivityOpen,
+      isOverlayOpen,
+      focusedUpsolve,
+      setFocusedUpsolve,
+      preloadOverlays,
+    ],
   );
 
   return (
     <CommandCenterContext.Provider value={value}>
       {children}
-      {shouldRenderOverlays ? (
-        <>
-          <LazyCommandPalette />
-          <LazyShortcutHelpSheet />
-        </>
+      {shouldRenderOverlays ? <LazyCommandPalette /> : null}
+      {shortcutsOpen ? <LazyShortcutHelpSheet /> : null}
+      {logActivityOpen ? (
+        <LazyLogActivityDialog open={logActivityOpen} onOpenChange={setLogActivityOpen} />
       ) : null}
     </CommandCenterContext.Provider>
   );

@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Pin, PinOff } from "lucide-react";
+import { AlertTriangle, Flame, Pin, PinOff, Snowflake } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BRAND } from "@/config/brand";
 import { PRIMARY_NAV_ITEMS } from "@/components/shell/nav-items";
 import { UserMenu } from "@/components/shell/user-menu";
+import type { SidebarStreakBadge } from "@/lib/db/activity";
 import { cn } from "@/lib/utils";
 
 export interface IconRailProps {
@@ -14,9 +15,16 @@ export interface IconRailProps {
   displayName: string;
   email: string;
   avatarUrl?: string | null;
+  streakBadge?: SidebarStreakBadge;
 }
 
-export function IconRail({ initialPinned = false, displayName, email, avatarUrl }: IconRailProps) {
+export function IconRail({
+  initialPinned = false,
+  displayName,
+  email,
+  avatarUrl,
+  streakBadge,
+}: IconRailProps) {
   const pathname = usePathname();
   const [pinned, setPinned] = React.useState(initialPinned);
   const [hovered, setHovered] = React.useState(false);
@@ -122,9 +130,52 @@ export function IconRail({ initialPinned = false, displayName, email, avatarUrl 
           </nav>
         </div>
 
-        {/* Bottom slot: reserved space for streak status (Phase 5) + account menu */}
-        <div className="border-t border-border p-2">
-          <div aria-hidden="true" data-slot="rail-streak-reserved" className="min-h-6" />
+        {/* Bottom slot: streak count & freezes left + account menu */}
+        <div className="space-y-1.5 border-t border-border p-2">
+          <div data-slot="rail-streak-reserved" className="min-h-6">
+            {streakBadge ? (
+              <Link
+                href="/activity"
+                data-testid="sidebar-streak"
+                aria-label={`${String(streakBadge.currentStreak)} day streak, ${String(streakBadge.freezesLeftThisMonth)} freezes left${streakBadge.atRisk ? ", at risk" : ""}${streakBadge.examModeActive ? ", exam mode on" : ""}`}
+                className={cn(
+                  "flex min-h-9 items-center gap-2 rounded-md border border-border bg-bg px-2 py-1.5 font-mono text-xs transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                  !expanded && "justify-center px-1",
+                  streakBadge.atRisk && "border-warning/60",
+                )}
+              >
+                <Flame
+                  aria-hidden="true"
+                  className={cn(
+                    "size-3.5 shrink-0",
+                    streakBadge.currentStreak > 0 ? "text-orange" : "text-muted",
+                  )}
+                />
+                {expanded ? (
+                  <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+                    <span className="font-semibold text-text tabular">
+                      {String(streakBadge.currentStreak)}d
+                    </span>
+                    {streakBadge.atRisk ? (
+                      <span className="inline-flex items-center gap-1 text-warning">
+                        <AlertTriangle aria-hidden="true" className="size-3" />
+                        <span>At risk</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-muted tabular">
+                        <Snowflake aria-hidden="true" className="size-3 text-info" />
+                        <span>{String(streakBadge.freezesLeftThisMonth)}</span>
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-semibold text-text tabular">
+                    {String(streakBadge.currentStreak)}
+                  </span>
+                )}
+              </Link>
+            ) : null}
+          </div>
           <UserMenu
             displayName={displayName}
             email={email}

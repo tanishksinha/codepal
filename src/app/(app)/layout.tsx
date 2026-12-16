@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppProviders } from "@/components/providers/sync-provider";
 import { AppShell } from "@/components/shell/app-shell";
+import { getUserStreakBadge } from "@/lib/db/activity";
 import { getCfSyncState } from "@/lib/db/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatSyncProgressLine, parseSyncCursor } from "@/lib/sync/state-machine";
@@ -44,6 +45,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
   const email = user.email ?? "";
   const timezone = profile?.timezone ?? "Asia/Kolkata";
   const cfHandle = profile?.cf_handle ?? null;
+  const streakBadge = await getUserStreakBadge(supabase, user.id, timezone);
 
   const parsedCursor = parseSyncCursor(syncState?.cursor);
   const initialSyncState = {
@@ -64,6 +66,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
         displayName={displayName}
         email={email}
         avatarUrl={avatarUrl}
+        streakBadge={streakBadge}
       >
         {children}
       </AppShell>

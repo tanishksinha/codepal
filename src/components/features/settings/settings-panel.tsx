@@ -2,13 +2,16 @@
 
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
+import { Check, Columns3, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { updateProfileActivitySettings } from "@/app/actions/activity";
 import { rotatePersonalIcsToken, setShowTrioTags } from "@/app/actions/trio";
 import {
   NotificationsPanel,
   type AccountEmailState,
 } from "@/components/features/settings/notifications-panel";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
 import { useToast } from "@/components/ui/toast";
 import type { NotificationPrefsView, PublicNotificationChannel } from "@/lib/db/reminders";
@@ -24,6 +27,8 @@ export interface SettingsPanelProps {
   availability: ChannelAvailability;
   accountEmailState: AccountEmailState;
   timezone: string;
+  initialGithubUsername?: string | null;
+  initialCockpitDensity?: boolean;
 }
 
 export function SettingsPanel({
@@ -34,15 +39,68 @@ export function SettingsPanel({
   availability,
   accountEmailState,
   timezone,
+  initialGithubUsername = null,
+  initialCockpitDensity = false,
 }: SettingsPanelProps) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const [showTags, setShowTags] = React.useState(initialShowTrioTags);
   const [savingTags, setSavingTags] = React.useState(false);
+  const [githubUsername, setGithubUsername] = React.useState(initialGithubUsername ?? "");
+  const [selectedTimezone, setSelectedTimezone] = React.useState(timezone);
+  const [cockpitDensity, setCockpitDensity] = React.useState(initialCockpitDensity);
+  const [savingProfile, setSavingProfile] = React.useState(false);
+  const [savingDensity, setSavingDensity] = React.useState(false);
   const [feedUrl, setFeedUrl] = React.useState(initialFeedUrl);
   const [copiedFeed, setCopiedFeed] = React.useState(false);
   const [confirmingRotate, setConfirmingRotate] = React.useState(false);
   const [rotating, setRotating] = React.useState(false);
+
+  async function handleSaveProfileSettings(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (savingProfile) return;
+    setSavingProfile(true);
+    const trimmedGh = githubUsername.trim();
+    const res = await updateProfileActivitySettings({
+      githubUsername: trimmedGh ? trimmedGh : null,
+      timezone: selectedTimezone.trim(),
+    });
+    setSavingProfile(false);
+    if (!res.ok) {
+      pushToast({
+        title: "Could not save profile settings",
+        description: res.error,
+        variant: "danger",
+      });
+      return;
+    }
+    pushToast({ title: "Profile & activity settings saved" });
+    router.refresh();
+  }
+
+  async function handleToggleCockpitDensity() {
+    if (savingDensity) return;
+    const next = !cockpitDensity;
+    const prev = cockpitDensity;
+    setCockpitDensity(next);
+    setSavingDensity(true);
+    const res = await updateProfileActivitySettings({ cockpitDensity: next });
+    setSavingDensity(false);
+    if (!res.ok) {
+      setCockpitDensity(prev);
+      pushToast({
+        title: "Could not save display preference",
+        description: res.error,
+        variant: "danger",
+      });
+      return;
+    }
+    pushToast({
+      title: next ? "Cockpit density enabled (3 columns at >= 1536 px)" : "Standard layout enabled",
+    });
+    router.refresh();
+  }
 
   async function handleToggleTags() {
     if (savingTags) return;
@@ -109,6 +167,98 @@ export function SettingsPanel({
 
   return (
     <div data-page="settings" className="grid max-w-4xl gap-4">
+      <Panel title="Profile, GitHub & display">
+        <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              void handleSaveProfileSettings(e);
+            }}
+            data-testid="settings-profile-form"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+          >
+            <div className="space-y-1.5">
+              <label
+                htmlFor="settings-github-username"
+                className="block text-xs font-medium text-text"
+              >
+                GitHub username
+              </label>
+              <Input
+                id="settings-github-username"
+                type="text"
+                value={githubUsername}
+                onChange={(e) => {
+                  setGithubUsername(e.target.value);
+                }}
+                placeholder="octocat"
+                data-testid="settings-github-username"
+                className="font-mono text-xs"
+              />
+              <p className="text-xs text-muted">
+                Private contributions show only if you turn them on in your GitHub profile.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="settings-timezone" className="block text-xs font-medium text-text">
+                Timezone (IANA)
+              </label>
+              <Input
+                id="settings-timezone"
+                type="text"
+                value={selectedTimezone}
+                onChange={(e) => {
+                  setSelectedTimezone(e.target.value);
+                }}
+                placeholder="Asia/Kolkata"
+                data-testid="settings-timezone"
+                className="font-mono text-xs"
+                required
+              />
+              <p className="text-xs text-muted">
+                Used for streak day boundaries, quiet hours, and local contest times.
+              </p>
+            </div>
+
+            <div className="flex justify-end sm:col-span-2">
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                disabled={savingProfile}
+                data-testid="settings-save-profile"
+              >
+                {savingProfile ? "Saving…" : "Save profile"}
+              </Button>
+            </div>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-text">Cockpit density</p>
+              <p className="text-xs text-muted">
+                At 1536 px and wider, show three columns on /today: Radar | Queue and heatmap | Up
+                next.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={savingDensity}
+              aria-pressed={cockpitDensity}
+              data-testid="settings-toggle-cockpit-density"
+              onClick={() => {
+                void handleToggleCockpitDensity();
+              }}
+            >
+              <Columns3 aria-hidden="true" className="size-3.5" />
+              <span>{cockpitDensity ? "3-column on" : "2-column default"}</span>
+            </Button>
+          </div>
+        </div>
+      </Panel>
+
       <NotificationsPanel
         initialChannels={initialChannels}
         initialPrefs={initialPrefs}
