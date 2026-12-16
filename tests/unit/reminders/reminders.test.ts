@@ -7,6 +7,7 @@ import {
   planContestReminders,
   planDeadlineReminders,
   planRetryAfterFailure,
+  planStreakNudge,
   planUpsolveNudge,
   renderContestReminder,
   type ReminderChannelInfo,
@@ -440,5 +441,89 @@ describe("decideDispatch, planRetryAfterFailure, and nextChannelState", () => {
       action: "drop",
       reason: "stale_deadline_reminder",
     });
+  });
+
+  it("plans streak-at-risk nudge only when today has 0 points, is unprotected, and outside quiet hours", () => {
+    // 2026-12-15 20:05 IST = 14:35 UTC
+    const eveningIst = new Date("2026-12-15T14:35:00.000Z");
+    const prefs: ReminderPrefsInfo = {
+      contestRemindersEnabled: true,
+      contestMinutesBefore: [60],
+      dailyNudgeTime: null,
+      streakNudgeTime: "20:00",
+      quietStart: "23:00",
+      quietEnd: "07:00",
+    };
+
+    const planned = planStreakNudge({
+      userId: USER_ID,
+      todayPoints: 0,
+      todayProtected: false,
+      currentStreak: 5,
+      prefs,
+      channels: [verifiedDiscord],
+      now: eveningIst,
+      timezone: "Asia/Kolkata",
+      siteUrl: "https://cockpit.example.com",
+    });
+
+    expect(planned).toHaveLength(1);
+    expect(planned[0]?.kind).toBe("streak_nudge");
+    expect(planned[0]?.dedupeKey).toBe(`streak:2026-12-15:${USER_ID}:${verifiedDiscord.id}`);
+    expect(planned[0]?.payload.body).toContain("5-day streak");
+    expect(planned[0]?.payload.url).toBe("https://cockpit.example.com/activity");
+
+    // Skipped once any points are earned today
+    expect(
+      planStreakNudge({
+        userId: USER_ID,
+        todayPoints: 1,
+        todayProtected: false,
+        currentStreak: 6,
+        prefs,
+        channels: [verifiedDiscord],
+        now: eveningIst,
+        timezone: "Asia/Kolkata",
+        siteUrl: "https://cockpit.example.com",
+      }),
+    ).toEqual([]);
+
+    // Skipped when today is protected (exam/vacation)
+    expect(
+      planStreakNudge({
+        userId: USER_ID,
+        todayPoints: 0,
+        todayProtected: true,
+        currentStreak: 5,
+        prefs,
+        channels: [verifiedDiscord],
+        now: eveningIst,
+        timezone: "Asia/Kolkata",
+        siteUrl: "https://cockpit.example.com",
+      }),
+    ).toEqual([]);
+
+    // Skipped during quiet hours
+    expect(
+      planStreakNudge({
+        userId: USER_ID,
+        todayPoints: 0,
+        todayProtected: false,
+        currentStreak: 5,
+        prefs: { ...prefs, streakNudgeTime: "23:15" },
+        channels: [verifiedDiscord],
+        now: new Date("2026-12-15T17:50:00.000Z"), // 23:20 IST
+        timezone: "Asia/Kolkata",
+        siteUrl: "https://cockpit.example.com",
+      }),
+    ).toEqual([]);
+
+    // Drops stale streak nudges more than 60 min late
+    expect(
+      decideDispatch(
+        { kind: "streak_nudge", sendAt: new Date(now.getTime() - 75 * 60_000), attempts: 0 },
+        now,
+      ),
+    ).toEqual({ action: "drop", reason: "stale_streak_nudge" });
   });
 });

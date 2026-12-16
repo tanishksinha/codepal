@@ -1017,7 +1017,7 @@ export function NotificationsPanel({
               </div>
             </div>
 
-            {/* Daily upsolve nudge + Quiet hours */}
+            {/* Daily upsolve nudge + Streak-at-risk nudge + Quiet hours */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label htmlFor="prefs-nudge-time" className="block text-xs font-medium text-text">
@@ -1056,6 +1056,45 @@ export function NotificationsPanel({
               </div>
 
               <div className="space-y-1.5">
+                <label
+                  htmlFor="prefs-streak-nudge-time"
+                  className="block text-xs font-medium text-text"
+                >
+                  Streak-at-risk nudge
+                </label>
+                <p className="text-xs text-muted">
+                  Sent only when you have no activity points yet today and today is not protected.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="prefs-streak-nudge-time"
+                    type="time"
+                    value={prefs.streakNudgeTime ?? ""}
+                    onChange={(e) => {
+                      setPrefs((prev) => ({
+                        ...prev,
+                        streakNudgeTime: e.target.value ? e.target.value : null,
+                      }));
+                    }}
+                    data-testid="prefs-streak-nudge-time"
+                    className="font-mono text-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={prefs.streakNudgeTime === null}
+                    data-testid="prefs-streak-nudge-off"
+                    onClick={() => {
+                      setPrefs((prev) => ({ ...prev, streakNudgeTime: null }));
+                    }}
+                  >
+                    Off
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
                 <span className="block text-xs font-medium text-text">Quiet hours</span>
                 <p className="text-xs text-muted">
                   Reminders falling inside this window are skipped.

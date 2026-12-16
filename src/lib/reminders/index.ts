@@ -35,6 +35,7 @@ export interface ReminderPrefsInfo {
   deadlineRemindersEnabled?: boolean;
   deadlineHoursBefore?: readonly number[];
   dailyNudgeTime: string | null;
+  streakNudgeTime?: string | null;
   quietStart: string | null;
   quietEnd: string | null;
 }
@@ -280,6 +281,70 @@ export function planUpsolveNudge(input: {
   }));
 }
 
+export function planStreakNudge(input: {
+  userId: string;
+  todayPoints: number;
+  todayProtected: boolean;
+  currentStreak: number;
+  prefs: ReminderPrefsInfo;
+  channels: readonly ReminderChannelInfo[];
+  now: Date;
+  timezone: string;
+  siteUrl: string;
+}): PlannedOutboxRow[] {
+  const {
+    userId,
+    todayPoints,
+    todayProtected,
+    currentStreak,
+    prefs,
+    channels,
+    now,
+    timezone,
+    siteUrl,
+  } = input;
+  if (todayPoints > 0 || todayProtected) return [];
+
+  const targetMinutes = parseTimeToMinutes(prefs.streakNudgeTime);
+  if (targetMinutes === null) return [];
+
+  const activeChannels = channels.filter((c) => c.enabled && c.verifiedAt !== null);
+  if (activeChannels.length === 0) return [];
+
+  const clock = getLocalClockParts(now, timezone);
+  const diffMinutes = clock.minutesSinceMidnight - targetMinutes;
+  if (diffMinutes < 0 || diffMinutes > REMINDER_CONFIG.streakNudgeStaleDropMinutes) {
+    return [];
+  }
+
+  const scheduledAt = new Date(now.getTime() - diffMinutes * 60_000);
+  if (isInQuietHours(scheduledAt, prefs.quietStart, prefs.quietEnd, timezone)) {
+    return [];
+  }
+
+  const cleanBase = siteUrl.replace(/\/+$/, "");
+  const url = `${cleanBase}/activity`;
+  const body =
+    currentStreak > 0
+      ? `Your ${String(currentStreak)}-day streak is at risk — no activity points logged today yet. Open: ${url}`
+      : `No activity points logged today yet — solve a problem or log a session. Open: ${url}`;
+
+  const payload: ReminderPayload = {
+    title: currentStreak > 0 ? "Streak at risk" : "Daily activity check-in",
+    body,
+    url,
+  };
+
+  return activeChannels.map((channel) => ({
+    userId,
+    channelId: channel.id,
+    dedupeKey: `streak:${clock.dayKey}:${userId}:${channel.id}`,
+    kind: "streak_nudge" as const,
+    payload,
+    sendAt: scheduledAt,
+  }));
+}
+
 export function renderDeadlineReminder(input: {
   deadline: ReminderDeadlineInfo;
   hoursBefore: number;
@@ -365,7 +430,11 @@ export type DispatchDecision =
   | { action: "send" }
   | {
       action: "drop";
-      reason: "stale_contest_reminder" | "stale_deadline_reminder" | "stale_upsolve_nudge";
+      reason:
+        | "stale_contest_reminder"
+        | "stale_deadline_reminder"
+        | "stale_upsolve_nudge"
+        | "stale_streak_nudge";
     };
 
 export function decideDispatch(
@@ -384,6 +453,12 @@ export function decideDispatch(
     latenessMs > REMINDER_CONFIG.upsolveNudgeStaleDropMinutes * 60_000
   ) {
     return { action: "drop", reason: "stale_upsolve_nudge" };
+  }
+  if (
+    row.kind === "streak_nudge" &&
+    latenessMs > REMINDER_CONFIG.streakNudgeStaleDropMinutes * 60_000
+  ) {
+    return { action: "drop", reason: "stale_streak_nudge" };
   }
   return { action: "send" };
 }

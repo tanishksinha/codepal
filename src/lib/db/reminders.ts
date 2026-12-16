@@ -38,6 +38,7 @@ export interface NotificationPrefsView {
   deadlineRemindersEnabled: boolean;
   deadlineHoursBefore: number[];
   dailyNudgeTime: string | null;
+  streakNudgeTime: string | null;
   quietStart: string | null;
   quietEnd: string | null;
 }
@@ -48,6 +49,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefsView = {
   deadlineRemindersEnabled: true,
   deadlineHoursBefore: [...REMINDER_CONFIG.defaultDeadlineOffsetsHours],
   dailyNudgeTime: null,
+  streakNudgeTime: null,
   quietStart: null,
   quietEnd: null,
 };
@@ -89,7 +91,7 @@ export async function getOrDefaultNotificationPrefs(
   const { data, error } = await supabase
     .from("notification_prefs")
     .select(
-      "contest_reminders_enabled, contest_minutes_before, deadline_reminders_enabled, deadline_hours_before, daily_nudge_time, quiet_start, quiet_end",
+      "contest_reminders_enabled, contest_minutes_before, deadline_reminders_enabled, deadline_hours_before, daily_nudge_time, streak_nudge_time, quiet_start, quiet_end",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -108,6 +110,7 @@ export async function getOrDefaultNotificationPrefs(
     deadlineRemindersEnabled: data.deadline_reminders_enabled,
     deadlineHoursBefore: [...data.deadline_hours_before],
     dailyNudgeTime: normalizeTimeShort(data.daily_nudge_time),
+    streakNudgeTime: normalizeTimeShort(data.streak_nudge_time),
     quietStart: normalizeTimeShort(data.quiet_start),
     quietEnd: normalizeTimeShort(data.quiet_end),
   };
