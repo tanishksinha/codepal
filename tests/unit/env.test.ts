@@ -102,5 +102,28 @@ describe("env validation", () => {
         expect(ok[overrideKey]).toBe("http://127.0.0.1:54396");
       }
     });
+
+    it("throws if GITHUB_API_BASE is set when VERCEL_ENV is present, and accepts GITHUB_TOKEN", () => {
+      const base = {
+        UPSTASH_REDIS_REST_URL: "http://127.0.0.1:8079",
+        UPSTASH_REDIS_REST_TOKEN: "token",
+      };
+
+      expect(() =>
+        parseServerEnv({
+          ...base,
+          VERCEL_ENV: "production",
+          GITHUB_API_BASE: "http://127.0.0.1:54396",
+        }),
+      ).toThrow(/GITHUB_API_BASE not permitted in Vercel/i);
+
+      const ok = parseServerEnv({
+        ...base,
+        GITHUB_TOKEN: "github_pat_example",
+        GITHUB_API_BASE: "http://127.0.0.1:54396/",
+      });
+      expect(ok.GITHUB_TOKEN).toBe("github_pat_example");
+      expect(ok.GITHUB_API_BASE).toBe("http://127.0.0.1:54396");
+    });
   });
 });

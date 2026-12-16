@@ -39,6 +39,11 @@
   --heat-3: color-mix(in srgb, var(--success) 70%, var(--surface));
   --heat-4: var(--success);
 
+  /* Activity heatmap per-source colors (mapped onto existing accents) */
+  --source-cf: var(--accent);
+  --source-gh: var(--success);
+  --source-manual: var(--accent-2);
+
   /* Codeforces ranks mapped onto the palette. Always render the rank name as text too. */
   --rank-newbie: var(--text-muted);
   --rank-pupil: var(--success);

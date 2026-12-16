@@ -22,7 +22,11 @@ export default async function SettingsPage() {
   if (!user) redirect("/");
 
   const [{ data: profile }, token, channels, prefs] = await Promise.all([
-    supabase.from("profiles").select("show_trio_tags, timezone").eq("id", user.id).maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("show_trio_tags, timezone, github_username, cockpit_density")
+      .eq("id", user.id)
+      .maybeSingle(),
     getOrCreateIcsToken(user.id),
     getUserNotificationChannels(supabase, user.id),
     getOrDefaultNotificationPrefs(supabase, user.id),
@@ -47,6 +51,8 @@ export default async function SettingsPage() {
       availability={availability}
       accountEmailState={accountEmailState}
       timezone={profile?.timezone ?? "Asia/Kolkata"}
+      initialGithubUsername={profile?.github_username ?? null}
+      initialCockpitDensity={profile?.cockpit_density ?? false}
     />
   );
 }

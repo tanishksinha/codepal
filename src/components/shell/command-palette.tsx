@@ -12,10 +12,12 @@ import {
   ExternalLink,
   Eye,
   Flame,
+  GraduationCap,
   Keyboard,
   KeyRound,
   Link2,
   ListTodo,
+  Plus,
   RefreshCw,
   Send,
   Settings,
@@ -24,6 +26,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { toggleExamMode } from "@/app/actions/activity";
 import { sendTestToAllEnabledChannels } from "@/app/actions/reminders";
 import { rotatePersonalIcsToken, setShowTrioTags } from "@/app/actions/trio";
 import { useCommandCenter } from "@/components/providers/command-provider";
@@ -81,7 +84,8 @@ export function CommandPalette() {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const { triggerManualSync } = useSyncStatus();
-  const { paletteOpen, setPaletteOpen, setShortcutsOpen, focusedUpsolve } = useCommandCenter();
+  const { paletteOpen, setPaletteOpen, setShortcutsOpen, setLogActivityOpen, focusedUpsolve } =
+    useCommandCenter();
 
   const [query, setQuery] = React.useState("");
   const [recentIds, setRecentIds] = React.useState<string[]>(() => readStoredRecents());
@@ -251,6 +255,42 @@ export function CommandPalette() {
       },
 
       // Actions (implemented Phase 1/2 capabilities only — no stubs)
+      {
+        id: "action:log-activity",
+        group: "actions",
+        title: "Log activity",
+        subtitle: "Record study, exam prep, project work, or reading (1-3 pts)",
+        aliases: ["log"],
+        keywords: ["activity", "manual", "streak", "study", "points"],
+        icon: Plus,
+        run: () => {
+          setLogActivityOpen(true);
+        },
+      },
+      {
+        id: "action:toggle-exam-mode",
+        group: "actions",
+        title: "Toggle exam mode",
+        subtitle: "Pause or resume streak protection (auto-ends after 60 days)",
+        aliases: ["exam"],
+        keywords: ["exam", "streak", "pause", "protection", "vacation"],
+        icon: GraduationCap,
+        run: async () => {
+          const res = await toggleExamMode();
+          if (!res.ok) {
+            pushToast({
+              title: "Could not update exam mode",
+              description: res.error,
+              variant: "danger",
+            });
+            return;
+          }
+          pushToast({
+            title: res.active ? "Exam mode on (auto-ends after 60 days)" : "Exam mode turned off",
+          });
+          router.refresh();
+        },
+      },
       {
         id: "action:sync-now",
         group: "actions",
@@ -489,6 +529,7 @@ export function CommandPalette() {
     pushToast,
     queryClient,
     router,
+    setLogActivityOpen,
     setShortcutsOpen,
     triggerManualSync,
   ]);

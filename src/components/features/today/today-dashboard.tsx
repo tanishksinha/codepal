@@ -34,6 +34,10 @@ export interface TodayDashboardProps {
   timezone: string;
   cfHandle: string | null;
   renderedAtMs: number;
+  cockpitDensity?: boolean;
+  githubStatusLabel?: string;
+  heatmapSlot?: React.ReactNode;
+  streakSlot?: React.ReactNode;
 }
 
 const THREE_HOURS_MS = 3 * 3_600_000;
@@ -65,6 +69,10 @@ export function TodayDashboard({
   timezone,
   cfHandle,
   renderedAtMs,
+  cockpitDensity = false,
+  githubStatusLabel = "gh unset",
+  heatmapSlot,
+  streakSlot,
 }: TodayDashboardProps) {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
@@ -140,18 +148,105 @@ export function TodayDashboard({
   }
 
   const cfStatusText = isOffline
-    ? "cf offline"
+    ? `cf offline | ${githubStatusLabel}`
     : syncState.status === "running"
-      ? `cf syncing (${syncState.progressLine ?? "in progress"})`
+      ? `cf syncing (${syncState.progressLine ?? "in progress"}) | ${githubStatusLabel}`
       : syncState.status === "error"
-        ? "cf error | retrying"
-        : `cf ok | next sync ${formatNextSyncClock(syncState.lastSyncedAt ?? syncState.lastSuccessAt, timezone)}`;
+        ? `cf error | ${githubStatusLabel} | retrying`
+        : `cf ok | ${githubStatusLabel} | next sync ${formatNextSyncClock(syncState.lastSyncedAt ?? syncState.lastSuccessAt, timezone)}`;
+
+  const upsolveQueuePanel = (
+    <Panel
+      title="Upsolve queue"
+      state={topFive.length === 0 ? "empty" : "ready"}
+      action={
+        <Link
+          href="/upsolve"
+          className="inline-flex items-center gap-1 font-mono text-xs text-accent hover:underline"
+        >
+          <span>See all ({String(items.length)})</span>
+          <ArrowRight aria-hidden="true" className="size-3" />
+        </Link>
+      }
+      empty={{ message: "Queue clear. Nothing owed. Go build." }}
+    >
+      <ul className="space-y-2" aria-label="Top upsolve items">
+        {topFive.map((item) => {
+          const isSolving = solvingIds.has(item.id);
+          const chip = getVerdictChip(item.attemptVerdict);
+
+          return (
+            <li
+              key={item.id}
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-2.5 transition-opacity duration-150 ${isSolving ? "opacity-55" : "opacity-100"}`}
+            >
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={problemUrl(item.contestId, item.problemIndex)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="relative font-medium text-text hover:text-accent"
+                  >
+                    <span className="font-mono text-accent">{item.problemIndex}. </span>
+                    <span>{item.problemName}</span>
+                    {isSolving ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 origin-left animate-strike bg-success"
+                      />
+                    ) : null}
+                  </a>
+                  <Badge tone={item.rating !== null ? "accent" : "muted"}>
+                    {item.rating !== null ? String(item.rating) : "unrated"}
+                  </Badge>
+                  <Badge tone={chip.tone}>{chip.label}</Badge>
+                </div>
+                <p className="truncate text-xs text-muted">{item.contestName}</p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    void handleSolve(item);
+                  }}
+                  aria-label={`Mark ${item.problemIndex}. ${item.problemName} solved`}
+                >
+                  <Check aria-hidden="true" className="size-3.5 text-success" />
+                  <span>Solved</span>
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
 
   return (
-    <div data-page="today" className="space-y-4">
-      <div className="grid gap-4 xl:grid-cols-[1fr_var(--right-rail)]">
-        {/* Main column */}
-        <div className="min-w-0 space-y-4">
+    <div
+      data-page="today"
+      data-cockpit-density={cockpitDensity ? "true" : "false"}
+      className="space-y-4"
+    >
+      <div
+        className={
+          cockpitDensity
+            ? "grid gap-4 xl:grid-cols-[1fr_var(--right-rail)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_var(--right-rail)]"
+            : "grid gap-4 xl:grid-cols-[1fr_var(--right-rail)]"
+        }
+      >
+        {/* Column 1 (Radar in 3-col Cockpit density; Main top in 2-col) */}
+        <div
+          className={
+            cockpitDensity
+              ? "min-w-0 space-y-4 xl:col-start-1 2xl:col-start-1"
+              : "min-w-0 space-y-4"
+          }
+        >
           {/* Next action hero: imminent contest (<3h) else top upsolve item */}
           {imminentContest ? (
             <Panel
@@ -285,79 +380,31 @@ export function TodayDashboard({
           {/* Daily Trio (Warm-up, Stretch, CSES) */}
           <DailyTrioPanel initialTrio={initialTrio} cfHandle={cfHandle} />
 
-          {/* Top 5 of the upsolve queue */}
-          <Panel
-            title="Upsolve queue"
-            state={topFive.length === 0 ? "empty" : "ready"}
-            action={
-              <Link
-                href="/upsolve"
-                className="inline-flex items-center gap-1 font-mono text-xs text-accent hover:underline"
-              >
-                <span>See all ({String(items.length)})</span>
-                <ArrowRight aria-hidden="true" className="size-3" />
-              </Link>
-            }
-            empty={{ message: "Queue clear. Nothing owed. Go build." }}
-          >
-            <ul className="space-y-2" aria-label="Top upsolve items">
-              {topFive.map((item) => {
-                const isSolving = solvingIds.has(item.id);
-                const chip = getVerdictChip(item.attemptVerdict);
-
-                return (
-                  <li
-                    key={item.id}
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-2.5 transition-opacity duration-150 ${isSolving ? "opacity-55" : "opacity-100"}`}
-                  >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <a
-                          href={problemUrl(item.contestId, item.problemIndex)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="relative font-medium text-text hover:text-accent"
-                        >
-                          <span className="font-mono text-accent">{item.problemIndex}. </span>
-                          <span>{item.problemName}</span>
-                          {isSolving ? (
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-x-0 top-1/2 h-0.5 origin-left animate-strike bg-success"
-                            />
-                          ) : null}
-                        </a>
-                        <Badge tone={item.rating !== null ? "accent" : "muted"}>
-                          {item.rating !== null ? String(item.rating) : "unrated"}
-                        </Badge>
-                        <Badge tone={chip.tone}>{chip.label}</Badge>
-                      </div>
-                      <p className="truncate text-xs text-muted">{item.contestName}</p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          void handleSolve(item);
-                        }}
-                        aria-label={`Mark ${item.problemIndex}. ${item.problemName} solved`}
-                      >
-                        <Check aria-hidden="true" className="size-3.5 text-success" />
-                        <span>Solved</span>
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
+          {!cockpitDensity ? (
+            <>
+              {upsolveQueuePanel}
+              {heatmapSlot}
+            </>
+          ) : null}
         </div>
 
-        {/* Right rail: Up next (contests + nearest 3 hackathon deadlines) */}
-        <aside aria-label="Up next" className="space-y-4">
+        {/* Column 2 in 3-col Cockpit density (>=1536px): Queue & heatmap */}
+        {cockpitDensity ? (
+          <div className="min-w-0 space-y-4 xl:col-start-1 2xl:col-start-2 2xl:row-start-1">
+            {upsolveQueuePanel}
+            {heatmapSlot}
+          </div>
+        ) : null}
+
+        {/* Right rail: Up next (contests + nearest 3 hackathon deadlines + streak) */}
+        <aside
+          aria-label="Up next"
+          className={
+            cockpitDensity
+              ? "space-y-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 2xl:col-start-3 2xl:row-span-1 2xl:row-start-1"
+              : "space-y-4"
+          }
+        >
           <Panel
             title="Up next"
             state={upNextContests.length === 0 ? "empty" : "ready"}
@@ -440,6 +487,8 @@ export function TodayDashboard({
               ))}
             </ul>
           </Panel>
+
+          {streakSlot}
         </aside>
       </div>
 

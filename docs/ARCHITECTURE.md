@@ -14,43 +14,51 @@
 │   │   ├── (public)/       # Public landing page (/) with OAuth sign-in
 │   │   ├── (onboarding)/   # Onboarding steps 2-3 & terminal first-sync screen
 │   │   ├── (app)/          # Signed-in AppShell layout & routes (/today, /contests, /upsolve, ...)
-│   │   ├── actions/        # Zod-validated server actions (onboarding, upsolve)
-│   │   ├── api/            # /api/sync, /api/cf/handle, /api/cron/[job], /api/ics/*
+│   │   ├── actions/        # Zod-validated server actions (onboarding, upsolve, trio, reminders, hackathons, activity)
+│   │   ├── api/            # /api/sync, /api/cf/handle, /api/cron/[job], /api/ics/*, /api/palette, /api/unfurl
 │   │   ├── auth/           # OAuth server action, /auth/callback, /auth/signout
 │   │   ├── globals.css     # Tailwind v4 @theme mapping tokens to utilities
 │   │   └── layout.tsx      # Self-hosted Inter & JetBrains Mono fonts
 │   ├── components/
-│   │   ├── features/       # Feature UI (onboarding, contests, upsolve, today)
-│   │   ├── providers/      # TanStack Query, Toast, lazy sync & offline/error state
-│   │   ├── shell/          # AppShell, IconRail, TopBar, SyncStatus, SourceBanner, BottomTabBar
+│   │   ├── features/       # Feature UI (onboarding, contests, upsolve, today, hackathons, activity, settings)
+│   │   ├── providers/      # TanStack Query, Toast, CommandProvider, lazy sync & offline/error state
+│   │   ├── shell/          # AppShell, IconRail, TopBar, CommandPalette, SyncStatus, SourceBanner, BottomTabBar
 │   │   └── ui/             # Panel, Button, Badge, Input, Popover, Toast, Tooltip, DropdownMenu, Avatar, Skeleton
 │   ├── config/
 │   │   ├── brand.ts        # Single source of truth for product name & mark
-│   │   └── upsolve.ts      # Upsolve priority scoring constants
+│   │   ├── upsolve.ts      # Upsolve priority scoring constants
+│   │   ├── reminders.ts    # Reminder offset, stale-drop, retry & auto-disable constants
+│   │   └── activity.ts     # Activity point rules, heatmap levels, freeze & exam-mode constants
 │   ├── env/
 │   │   ├── schema.ts       # Zod schemas for client & server environment variables
 │   │   ├── client.ts       # Browser-safe NEXT_PUBLIC_* env access
 │   │   └── server.ts       # server-only Upstash & secret env access
 │   ├── lib/
+│   │   ├── activity/       # Pure activity points, DST-safe day bounds, levels, streak & heatmap grid
 │   │   ├── auth/           # Redirect sanitization & CSRF same-origin check
 │   │   ├── contests/       # ContestSource interface + countdown/formatting helpers
-│   │   ├── db/             # Generated Supabase Database types & typed read queries
+│   │   ├── crypto/         # AES-256-GCM AAD-bound channel secret encryption & key rotation
+│   │   ├── db/             # Generated Supabase Database types & typed read/write queries
+│   │   ├── hackathons/     # Pure deadline chips, fractional indexing, templates & safe Markdown AST
 │   │   ├── ics/            # RFC 5545 .ics builder & Google Calendar render URLs
-│   │   ├── integrations/   # External API clients (codeforces) with zod + limiter
-│   │   ├── net/            # Redis/Memory slot limiter, cache, retry, route rate-limiter
+│   │   ├── integrations/   # External API clients (codeforces, github, ctftime, devpost, telegram, discord, resend, webpush)
+│   │   ├── net/            # Redis/Memory slot limiter, cache, retry, SSRF fetcher, route rate-limiter
+│   │   ├── reminders/      # Pure reminder planning, quiet hours, dispatch & retry logic
 │   │   ├── supabase/       # @supabase/ssr browser, server, proxy & server-only admin clients
-│   │   ├── sync/           # Resumable sync state machine & slice runner
+│   │   ├── sync/           # Resumable CF sync state machine, slice runner & GitHub sync
+│   │   ├── trio/           # Deterministic Daily Trio selector & CSES progression
 │   │   └── upsolve/        # Pure upsolve selection, priority, reconcile & banner logic
 │   ├── styles/
 │   │   └── tokens.css      # Design system CSS variables (only file with raw hex values)
 │   └── proxy.ts            # Next.js 16 request proxy (session refresh, route guard, CSP)
 ├── workers/
-│   └── cf-sync.ts          # Scheduled cron backstop entry point
+│   ├── cf-sync.ts          # Scheduled 30-min shared cache, CF & GitHub sync backstop
+│   └── reminders.ts        # Scheduled 1-min reminder generator & SKIP LOCKED outbox dispatcher
 ├── supabase/
 │   ├── config.toml         # Local Supabase CLI stack configuration
 │   └── migrations/         # SQL migrations with RLS enabled & forced on every table
 └── tests/
-    ├── fixtures/           # Real API response fixtures (codeforces)
+    ├── fixtures/           # Real API response fixtures (codeforces, github, ctftime, devpost, telegram)
     ├── unit/               # Fast pure-logic & component tests (no Docker)
     ├── integration/        # Real Postgres RLS & Redis Lua tests
     ├── smoke/              # Optional live-API smoke tests behind manual flags

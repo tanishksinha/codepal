@@ -1,6 +1,7 @@
 import "server-only";
 import { syncSharedOpportunities } from "@/lib/db/hackathons";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { syncGithubActivityForUser } from "@/lib/sync/github";
 import { runCodeforcesSyncSlice, syncSharedContests, syncSharedProblems } from "@/lib/sync/runner";
 
 export interface CfSyncCronReport {
@@ -8,6 +9,7 @@ export interface CfSyncCronReport {
   problemsSynced: number;
   opportunitiesSynced: number;
   usersProcessed: number;
+  githubUsersSynced: number;
   errors: number;
 }
 
@@ -36,23 +38,42 @@ export async function runCfSyncCron(): Promise<CfSyncCronReport> {
 
   const { data: activeUsers } = await admin
     .from("profiles")
-    .select("id")
+    .select("id, cf_handle, github_username")
     .eq("onboarding_done", true)
-    .not("cf_handle", "is", null)
     .gte("last_active_at", activeCutoff)
     .order("last_active_at", { ascending: false })
     .limit(MAX_USERS_PER_RUN);
 
   let usersProcessed = 0;
+  let githubUsersSynced = 0;
   let errors = 0;
 
   for (const user of activeUsers ?? []) {
-    const res = await runCodeforcesSyncSlice(user.id, { budgetMs: 15_000 });
-    usersProcessed += 1;
-    if (res.outcome === "error") {
-      errors += 1;
+    if (user.cf_handle) {
+      const res = await runCodeforcesSyncSlice(user.id, { budgetMs: 15_000 });
+      usersProcessed += 1;
+      if (res.outcome === "error") {
+        errors += 1;
+      }
+    }
+    if (user.github_username) {
+      try {
+        const ghRes = await syncGithubActivityForUser(user.id, { force: false });
+        if (ghRes.outcome === "synced") {
+          githubUsersSynced += 1;
+        }
+      } catch {
+        // Best-effort: GitHub errors never fail cf-sync.
+      }
     }
   }
 
-  return { contestsSynced, problemsSynced, opportunitiesSynced, usersProcessed, errors };
+  return {
+    contestsSynced,
+    problemsSynced,
+    opportunitiesSynced,
+    usersProcessed,
+    githubUsersSynced,
+    errors,
+  };
 }

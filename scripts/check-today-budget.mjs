@@ -4,7 +4,14 @@ import vm from "node:vm";
 import zlib from "node:zlib";
 
 const MAX_GZIP_KB = 200;
-const FORBIDDEN_MODULES = ["@dnd-kit", "card-drawer", "hackathon-board", "archive-drawer"];
+const FORBIDDEN_MODULES = [
+  "@dnd-kit",
+  "card-drawer",
+  "hackathon-board",
+  "archive-drawer",
+  "activity-grid-interactive",
+  "log-activity-dialog",
+];
 
 const root = process.cwd();
 const buildManifestPath = path.join(root, ".next", "build-manifest.json");

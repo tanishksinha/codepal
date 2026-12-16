@@ -1,9 +1,17 @@
 import "server-only";
 import { z } from "zod";
+import type { ActivitySource, ProtectionKind } from "@/config/activity";
 import type { ChannelType, ReminderKind } from "@/config/reminders";
 import { getClientEnv } from "@/env/client";
+import {
+  computeStreak,
+  summarizeActivityByDay,
+  type ActivityEventInput,
+  type StreakProtectionInput,
+} from "@/lib/activity";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/db/reminders";
 import type { Json } from "@/lib/db/types";
+import { FakeClock } from "@/lib/net/clock";
 import { dispatchToEncryptedChannel } from "@/lib/notify";
 import {
   decideDispatch,
@@ -11,6 +19,7 @@ import {
   planContestReminders,
   planDeadlineReminders,
   planRetryAfterFailure,
+  planStreakNudge,
   planUpsolveNudge,
   type PlannedOutboxRow,
   type ReminderChannelInfo,
@@ -101,7 +110,7 @@ export async function generateReminders(now: Date = new Date()): Promise<Generat
       admin
         .from("notification_prefs")
         .select(
-          "user_id, contest_reminders_enabled, contest_minutes_before, deadline_reminders_enabled, deadline_hours_before, daily_nudge_time, quiet_start, quiet_end",
+          "user_id, contest_reminders_enabled, contest_minutes_before, deadline_reminders_enabled, deadline_hours_before, daily_nudge_time, streak_nudge_time, quiet_start, quiet_end",
         )
         .in("user_id", userIds),
       admin.from("contest_reminders").select("user_id, contest_id, enabled").in("user_id", userIds),
@@ -160,9 +169,47 @@ export async function generateReminders(now: Date = new Date()): Promise<Generat
       deadlineRemindersEnabled: p.deadline_reminders_enabled,
       deadlineHoursBefore: p.deadline_hours_before,
       dailyNudgeTime: p.daily_nudge_time,
+      streakNudgeTime: p.streak_nudge_time,
       quietStart: p.quiet_start,
       quietEnd: p.quiet_end,
     });
+  }
+
+  // Load activity and streak protections only for users who configured a streak nudge time.
+  const streakNudgeUserIds = userIds.filter((uid) =>
+    Boolean(prefsByUser.get(uid)?.streakNudgeTime),
+  );
+  const activityByUser = new Map<string, ActivityEventInput[]>();
+  const protectionsByUser = new Map<string, StreakProtectionInput[]>();
+  if (streakNudgeUserIds.length > 0) {
+    const [actRes, protRes] = await Promise.all([
+      admin
+        .from("activity_events")
+        .select("user_id, source, day, points")
+        .in("user_id", streakNudgeUserIds),
+      admin
+        .from("streak_protections")
+        .select("user_id, kind, start_day, end_day")
+        .in("user_id", streakNudgeUserIds),
+    ]);
+    for (const row of actRes.data ?? []) {
+      const list = activityByUser.get(row.user_id) ?? [];
+      list.push({
+        source: row.source as ActivitySource,
+        day: row.day,
+        points: row.points,
+      });
+      activityByUser.set(row.user_id, list);
+    }
+    for (const row of protRes.data ?? []) {
+      const list = protectionsByUser.get(row.user_id) ?? [];
+      list.push({
+        kind: row.kind as ProtectionKind,
+        startDay: row.start_day,
+        endDay: row.end_day,
+      });
+      protectionsByUser.set(row.user_id, list);
+    }
   }
 
   const overridesByUser = new Map<string, Map<number, boolean>>();
@@ -218,6 +265,28 @@ export async function generateReminders(now: Date = new Date()): Promise<Generat
       siteUrl,
     });
     allPlanned.push(...nudgeRows);
+
+    if (prefs.streakNudgeTime) {
+      const summary = summarizeActivityByDay(activityByUser.get(userId) ?? []);
+      const streak = computeStreak({
+        totalsByDay: summary.totalsByDay,
+        protections: protectionsByUser.get(userId) ?? [],
+        clock: new FakeClock(now.getTime()),
+        timezone,
+      });
+      const streakRows = planStreakNudge({
+        userId,
+        todayPoints: streak.todayPoints,
+        todayProtected: streak.todayProtected,
+        currentStreak: streak.currentStreak,
+        prefs,
+        channels,
+        now,
+        timezone,
+        siteUrl,
+      });
+      allPlanned.push(...streakRows);
+    }
   }
 
   let upserted = 0;

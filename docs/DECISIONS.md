@@ -196,3 +196,29 @@ This log records engineering and product decisions made where the spec left room
 
 - **Context:** Adding server-fetched hackathon deadlines and `DeadlineCountdownChip` to `/today`'s Up next rail increased initial `/today` JavaScript from `188.65 KB` (D-018) to **190.38 KB gzipped**, leaving **~9.6 KB** of headroom (`200 - 190.38 = 9.62 KB`) below SPEC §14's 200 KB cap.
 - **Decision:** Enforce the 200 KB gzipped budget and a forbidden-module check (blocking `@dnd-kit`, `card-drawer`, `hackathon-board`, and `archive-drawer` from `/today`) in CI via `pnpm check:budget` (`scripts/check-today-budget.mjs`), alongside runtime verification in Playwright. Because only ~9.6 KB of headroom remains, **Phase 5's builder heatmap on `/today` must be server-rendered (HTML/SVG in an RSC) or lazy-loaded (`next/dynamic`)** — never eagerly bundled on the client.
+
+---
+
+## D-035: Server-Rendered Heatmaps & `/today` Budget at 187 KB (Phase 5a)
+
+- **Context:** Phase 4 left only ~9.6 KB of gzipped JS headroom on `/today` (D-034). Phase 5a adds the 26-week builder heatmap, Up next Streak card, Cockpit density 3-column grid, always-visible Exam mode banner, sidebar streak indicator, and Command Palette `"Log activity"` / `"Toggle exam mode"` actions.
+- **Decision:** Render `HeatmapView` as a pure Server Component (single inline SVG on `/today` with CSS containment to minimize DOM nodes and keep `Ctrl+K` open latency at ~53 ms via `flushSync` on the keystroke, and interactive 24×24 px WCAG 2.2 AA cells on `/activity`), render the `"Exam mode on"` banner in the server `AppShell`, lazy-load `LogActivityDialog` inside `CommandProvider` only when invoked, and keep `ActivityGridKeyboardNav` strictly on `/activity`. Deduplicated `TodayDashboard`'s upsolve list and added `activity-grid-interactive` and `log-activity-dialog` to `FORBIDDEN_MODULES` in `scripts/check-today-budget.mjs`. Result: `/today` initial JS is **187.04 KB gzipped** (12.96 KB headroom below 200 KB).
+
+## D-036: Streak Freeze Month Cap, Exam Mode Auto-End & Toggle Semantics (Phase 5a)
+
+- **Context:** SPEC §8.5 specifies 2 manual freezes per calendar month (within 24 h of the missed day ending) and exam/vacation date ranges that neither extend nor break streaks, without defining cross-month edge cases, overlapping freeze refunds, or open-ended exam toggle termination.
+- **Decision:**
+  1. **Month cap:** The 2-freeze monthly cap is counted against the **missed day's** calendar month (enforced both in `canApplyFreeze()` and atomically under a per-user transaction advisory lock in `public.apply_streak_freeze()`).
+  2. **No freeze refunds:** If an exam range later overlaps an existing freeze, the freeze stays spent; the day is skipped once without breaking the streak.
+  3. **Open-ended exam mode:** Toggling Exam mode on inserts an exam row with `end_day = null`, displays an always-visible `"Exam mode on"` banner in `AppShell`, and automatically caps protection at **60 calendar days inclusive** (`start_day + 59` is day 60; day 61 is unprotected). Toggling Exam mode off deletes a range that started today or trims an earlier range to `yesterday`, clearing the banner immediately while preserving past protected days.
+  4. **Activity empty state:** SPEC §12 does not define activity empty-state copy; use `$ no activity yet. solve one, push one, or log one.` on `/activity` and `/today`.
+
+## D-037: Manual Activity Bounds & Empty `search_path` on `SECURITY DEFINER` RPCs (Phase 5a)
+
+- **Context:** Manual entries must stay between 1 and 3 points (SPEC §8.5), and `SECURITY DEFINER` Postgres functions must prevent search-path hijacking.
+- **Decision:** Enforce `source <> 'manual' or points between 1 and 3` and `kind in ('study', 'exam_prep', 'project', 'reading')` via database `CHECK` constraints on `public.activity_events` alongside RLS limiting authenticated inserts/deletes to own `source = 'manual'` rows. Set `search_path = ''` on `public.apply_streak_freeze` and alter existing `public.claim_due_notifications` and `public.upsert_pending_outbox_rows` to `search_path = ''`, verified by `tests/integration/rls.activity.test.ts`.
+
+## D-038: `GITHUB_API_BASE` Vercel Guard & Graceful Source Isolation (Phase 5a)
+
+- **Context:** Local Playwright E2E runs against `next start` (`NODE_ENV=production`) with a local GraphQL fixture server, while Vercel preview/production deployments must never allow overriding the GitHub API origin.
+- **Decision:** Reject `GITHUB_API_BASE` in `parseServerEnv` whenever `VERCEL_ENV` is set (`tests/unit/env.test.ts`). When `GITHUB_TOKEN` is unset or GitHub GraphQL fails, `syncGithubActivityForUser` records a per-source `sync_state` error (`github_not_configured` / `github_unavailable`) and displays a non-blocking banner on `/activity` and `gh unavailable` in `/today`'s status line without blocking Codeforces sync.

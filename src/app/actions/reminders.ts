@@ -69,6 +69,7 @@ const UpdatePrefsSchema = z
       .max(10)
       .optional(),
     dailyNudgeTime: TimeOrNullSchema,
+    streakNudgeTime: TimeOrNullSchema.optional(),
     quietStart: TimeOrNullSchema,
     quietEnd: TimeOrNullSchema,
   })
@@ -616,6 +617,7 @@ export async function updateNotificationPrefs(input: {
   deadlineRemindersEnabled?: boolean;
   deadlineHoursBefore?: number[];
   dailyNudgeTime: string | null;
+  streakNudgeTime?: string | null;
   quietStart: string | null;
   quietEnd: string | null;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -646,6 +648,9 @@ export async function updateNotificationPrefs(input: {
         ? { deadline_hours_before: uniqueDeadlineOffsets }
         : {}),
       daily_nudge_time: parsed.data.dailyNudgeTime,
+      ...(parsed.data.streakNudgeTime !== undefined
+        ? { streak_nudge_time: parsed.data.streakNudgeTime }
+        : {}),
       quiet_start: parsed.data.quietStart,
       quiet_end: parsed.data.quietEnd,
     },

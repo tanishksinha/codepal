@@ -76,6 +76,12 @@ vi.mock("@/lib/integrations/codeforces/server", () => ({
       cached: true,
     }),
   ),
+  getCachedCfUserRating: vi.fn(() =>
+    Promise.resolve({
+      value: [],
+      cached: true,
+    }),
+  ),
   getCodeforcesClient: () => ({
     contestList: vi.fn(() => {
       state.cfClientCalls += 1;
@@ -98,6 +104,16 @@ vi.mock("@/lib/integrations/codeforces/server", () => ({
 
 vi.mock("@/lib/db/trio", () => ({
   reconcileUserDailyTrio: vi.fn(() => Promise.resolve(undefined)),
+}));
+
+vi.mock("@/lib/db/activity", () => ({
+  rebuildCodeforcesActivity: vi.fn(() => Promise.resolve(0)),
+}));
+
+vi.mock("@/lib/sync/github", () => ({
+  syncGithubActivityForUser: vi.fn(() =>
+    Promise.resolve({ outcome: "skipped_no_username", upserted: 0, errorCode: null }),
+  ),
 }));
 
 function buildFakeSupabase() {

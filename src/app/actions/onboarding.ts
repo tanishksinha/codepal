@@ -7,6 +7,7 @@ import { getOrCreateIcsToken } from "@/lib/db/queries";
 import { CfHandleSchema } from "@/lib/integrations/codeforces";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { syncGithubActivityForUser } from "@/lib/sync/github";
 import { runCodeforcesSyncSlice } from "@/lib/sync/runner";
 import { planHandleChange } from "@/lib/upsolve";
 
@@ -75,7 +76,7 @@ export async function saveOnboardingProfile(
   const admin = createSupabaseAdminClient();
   const { data: current } = await admin
     .from("profiles")
-    .select("cf_handle")
+    .select("cf_handle, github_username")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -85,6 +86,17 @@ export async function saveOnboardingProfile(
       admin.from("cf_submissions").delete().eq("user_id", user.id),
       admin.from("upsolve_items").delete().eq("user_id", user.id).neq("status", "solved"),
       admin.from("sync_state").delete().eq("user_id", user.id).eq("source", "codeforces"),
+      admin.from("activity_events").delete().eq("user_id", user.id).eq("source", "codeforces"),
+    ]);
+  }
+
+  const ghChanged =
+    (current?.github_username ?? "").toLowerCase() !==
+    (parsed.data.githubUsername ?? "").toLowerCase();
+  if (ghChanged) {
+    await Promise.all([
+      admin.from("activity_events").delete().eq("user_id", user.id).eq("source", "github"),
+      admin.from("sync_state").delete().eq("user_id", user.id).eq("source", "github"),
     ]);
   }
 
@@ -111,11 +123,15 @@ export async function saveOnboardingProfile(
 
   after(async () => {
     await runCodeforcesSyncSlice(user.id, { force: true });
+    if (parsed.data.githubUsername) {
+      await syncGithubActivityForUser(user.id, { force: true });
+    }
   });
 
   revalidatePath("/today");
   revalidatePath("/contests");
   revalidatePath("/upsolve");
+  revalidatePath("/activity");
   revalidatePath("/onboarding");
 
   return { ok: true, hasHandle: parsed.data.cfHandle !== null };

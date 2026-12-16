@@ -308,6 +308,76 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Mock GitHub GraphQL contributionCalendar endpoint for Phase 5 E2E
+  if (url.pathname === "/graphql" && req.method === "POST") {
+    let rawBody = "";
+    for await (const chunk of req) {
+      rawBody += chunk.toString("utf8");
+    }
+    let login = "e2e-builder";
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (parsed?.variables?.login) login = String(parsed.variables.login);
+    } catch {
+      // keep default
+    }
+
+    // Build contribution days relative to today in Asia/Kolkata:
+    // today = 4 contribs (2 pts), yesterday = 0 (missed -> freeze eligible!),
+    // today-2 = 6 contribs (3 pts), today-3 = 2 contribs (1 pt).
+    const fmtIst = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const todayIso = fmtIst.format(new Date());
+    const [y, m, d] = todayIso.split("-").map(Number);
+    const shiftDay = (delta) => {
+      const dt = new Date(Date.UTC(y, m - 1, d + delta));
+      return dt.toISOString().slice(0, 10);
+    };
+
+    const counts = new Map([
+      [shiftDay(0), 4],
+      [shiftDay(-2), 6],
+      [shiftDay(-3), 2],
+      [shiftDay(-10), 8],
+    ]);
+
+    const contributionDays = [];
+    for (let offset = -13; offset <= 0; offset += 1) {
+      const dayStr = shiftDay(offset);
+      const dt = new Date(`${dayStr}T00:00:00Z`);
+      contributionDays.push({
+        date: dayStr,
+        contributionCount: counts.get(dayStr) ?? 0,
+        weekday: dt.getUTCDay(),
+      });
+    }
+
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(
+      JSON.stringify({
+        data: {
+          user: {
+            login,
+            contributionsCollection: {
+              contributionCalendar: {
+                totalContributions: 20,
+                weeks: [
+                  { firstDay: shiftDay(-13), contributionDays: contributionDays.slice(0, 7) },
+                  { firstDay: shiftDay(-6), contributionDays: contributionDays.slice(7) },
+                ],
+              },
+            },
+          },
+        },
+      }),
+    );
+    return;
+  }
+
   res.writeHead(404, { "Content-Type": "application/json" });
   res.end(JSON.stringify({ status: "FAILED", comment: "Unknown method" }));
 });

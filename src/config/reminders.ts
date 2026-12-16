@@ -21,6 +21,8 @@ export const REMINDER_CONFIG = {
   deadlineStaleDropMinutes: 30,
   /** Daily upsolve nudges older than 60 minutes past their scheduled time are dropped. */
   upsolveNudgeStaleDropMinutes: 60,
+  /** Streak-at-risk nudges older than 60 minutes past their scheduled time are dropped. */
+  streakNudgeStaleDropMinutes: 60,
   /** Maximum total delivery attempts before marking an outbox row `failed`. */
   maxDispatchAttempts: 5,
   /** Exponential retry backoff delays in seconds after failed attempts 1..4. */
@@ -32,5 +34,5 @@ export const REMINDER_CONFIG = {
 } as const;
 
 export type ChannelType = "telegram" | "discord" | "email" | "webpush";
-export type ReminderKind = "contest" | "deadline" | "upsolve_nudge" | "test";
+export type ReminderKind = "contest" | "deadline" | "upsolve_nudge" | "streak_nudge" | "test";
 export type OutboxStatus = "pending" | "sent" | "dropped" | "failed";
