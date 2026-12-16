@@ -23,7 +23,7 @@ const EPHEMERAL_VAPID = generateVAPIDKeys();
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: /(codeforces-core|trio-palette|reminders|hackathons)\.spec\.ts/,
+  testMatch: /(codeforces-core|trio-palette|reminders|hackathons|activity)\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
@@ -77,6 +77,8 @@ export default defineConfig({
         UPSTASH_REDIS_REST_TOKEN: REDIS_TOKEN,
         CRON_SECRET,
         CODEFORCES_API_BASE: `http://127.0.0.1:${String(CF_FIXTURE_PORT)}/api`,
+        GITHUB_TOKEN: "e2e-github-fixture-token",
+        GITHUB_API_BASE: `http://127.0.0.1:${String(CF_FIXTURE_PORT)}`,
         NOTIFICATIONS_ENCRYPTION_KEY: EPHEMERAL_ENCRYPTION_KEY,
         TELEGRAM_BOT_TOKEN: "123456:e2e-telegram-bot-token",
         TELEGRAM_BOT_USERNAME: "cockpit_e2e_bot",

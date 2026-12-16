@@ -137,7 +137,14 @@ Configure any subset of the four channels you want active in `/settings`. Channe
 3. Click **Enable on this device** in `/settings`.
    - **iOS Safari note:** Apple requires installing the web app first (**Share → Add to Home Screen**), opening Cockpit from the Home Screen icon, and then tapping **Enable on this device**.
 
-### 2.7 Vercel Project (Hosting)
+### 2.7 GitHub Contribution Calendar Token (Phase 5)
+
+1. Go to GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. Choose **Public repositories** (read-only) and leave all extra permissions at **No access** (the GraphQL `contributionsCollection.contributionCalendar` query reads public contribution counts only).
+3. Add `GITHUB_TOKEN` to `.env.local` and Vercel Environment Variables.
+4. To include private-repo contribution counts, enable **Include private contributions on my profile** in your GitHub profile settings.
+
+### 2.8 Vercel Project (Hosting)
 
 1. Import the GitHub repository into [vercel.com](https://vercel.com) on the Hobby plan.
 2. Verify **Settings → Build and Deployment → Node.js Version** is set to `26.x`.
@@ -150,8 +157,9 @@ Configure any subset of the four channels you want active in `/settings`. Channe
    - `UPSTASH_REDIS_REST_TOKEN`
    - `CRON_SECRET` (generate 32+ random characters, e.g. `openssl rand -hex 32`)
    - `NOTIFICATIONS_ENCRYPTION_KEY` (and optional channel keys from Section 2.6)
+   - `GITHUB_TOKEN` (from Section 2.7, optional until configured)
 
-### 2.8 Scheduled Jobs (`pg_cron` preferred, GitHub Actions fallback)
+### 2.9 Scheduled Jobs (`pg_cron` preferred, GitHub Actions fallback)
 
 #### Preferred: Supabase `pg_cron` + `pg_net` + Supabase Vault
 
