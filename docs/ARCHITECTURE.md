@@ -7,15 +7,25 @@
 ├── docs/
 │   ├── SPEC.md             # Product & technical specification
 │   ├── DECISIONS.md        # Architectural decision log
-│   ├── SETUP.md            # Accounts, keys, local stack & free-tier caveats
-│   └── ARCHITECTURE.md     # System structure & boundaries
+│   ├── SETUP.md            # Accounts, keys, env checklist, local stack & free-tier caveats
+│   ├── ARCHITECTURE.md     # System structure & boundaries
+│   └── screenshots/        # Seeded test-user screenshots embedded in README.md
+├── public/
+│   ├── icons/              # Generated Tokyo Night PWA icons (192, 512, maskable, apple-touch-icon)
+│   └── sw.js               # Minimal Web Push service worker
+├── scripts/
+│   ├── check-today-budget.mjs  # CI gate: < 200 KB gzipped JS & forbidden modules on /today
+│   ├── lighthouse-today.mjs    # Non-blocking warm-cache Lighthouse check on /today
+│   ├── generate-pwa-icons.mjs  # Deterministic PNG icon generator (built-in zlib)
+│   └── ...                     # CSES seed, VAPID generator, Telegram webhook setup
+├── README.md               # Overview, screenshots, quickstart & verification scripts
 ├── src/
 │   ├── app/
 │   │   ├── (public)/       # Public landing page (/) with OAuth sign-in
 │   │   ├── (onboarding)/   # Onboarding steps 2-3 & terminal first-sync screen
 │   │   ├── (app)/          # Signed-in AppShell layout & routes (/today, /contests, /upsolve, ...)
-│   │   ├── actions/        # Zod-validated server actions (onboarding, upsolve, trio, reminders, hackathons, activity)
-│   │   ├── api/            # /api/sync, /api/cf/handle, /api/cron/[job], /api/ics/*, /api/palette, /api/unfurl
+│   │   ├── actions/        # Zod-validated server actions (onboarding, upsolve, trio, reminders, hackathons, activity, account)
+│   │   ├── api/            # /api/sync, /api/cf/handle, /api/cron/[job], /api/export, /api/ics/*, /api/palette, /api/unfurl
 │   │   ├── auth/           # OAuth server action, /auth/callback, /auth/signout
 │   │   ├── globals.css     # Tailwind v4 @theme mapping tokens to utilities
 │   │   └── layout.tsx      # Self-hosted Inter & JetBrains Mono fonts
@@ -34,6 +44,7 @@
 │   │   ├── client.ts       # Browser-safe NEXT_PUBLIC_* env access
 │   │   └── server.ts       # server-only Upstash & secret env access
 │   ├── lib/
+│   │   ├── account/        # Pure user-data export schema, table coverage list & secret redaction helpers
 │   │   ├── activity/       # Pure activity points, DST-safe day bounds, levels, streak & heatmap grid
 │   │   ├── auth/           # Redirect sanitization & CSRF same-origin check
 │   │   ├── contests/       # ContestSource interface + countdown/formatting helpers

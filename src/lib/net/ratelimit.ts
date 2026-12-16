@@ -75,3 +75,61 @@ export async function checkRouteRateLimit(identifier: string): Promise<RateLimit
     throw new Error("Rate limit backend unavailable");
   }
 }
+
+const tightLimiters = new Map<string, Ratelimit>();
+
+function getTightLimiter(limit: number, windowSeconds: number): Ratelimit {
+  const key = `${String(limit)}:${String(windowSeconds)}`;
+  let existing = tightLimiters.get(key);
+  if (!existing) {
+    const duration = `${String(windowSeconds)} s` as `${number} s`;
+    existing = new Ratelimit({
+      redis: getRedis(),
+      limiter: Ratelimit.slidingWindow(limit, duration),
+      prefix: `ratelimit:tight:${key}`,
+      analytics: false,
+    });
+    tightLimiters.set(key, existing);
+  }
+  return existing;
+}
+
+/**
+ * Tighter per-identifier sliding window rate limiter for sensitive endpoints
+ * such as data export and account deletion.
+ */
+export async function checkTightRateLimit(
+  identifier: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<RateLimitCheckResult> {
+  const windowMs = windowSeconds * 1000;
+  try {
+    const result = await getTightLimiter(limit, windowSeconds).limit(identifier);
+    return {
+      allowed: result.success,
+      remaining: result.remaining,
+      resetMs: result.reset,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("allow-key-locking")) {
+      const key = `ratelimit:tight:${String(limit)}:${String(windowSeconds)}:${identifier}`;
+      const [count, ttlMs] = await getRedis().eval<[number], [number, number]>(
+        OSS_REDIS_WINDOW_LUA,
+        [key],
+        [windowMs],
+      );
+      return {
+        allowed: count <= limit,
+        remaining: Math.max(0, limit - count),
+        resetMs: Date.now() + ttlMs,
+      };
+    }
+
+    if (process.env.NODE_ENV !== "production") {
+      return { allowed: true, remaining: limit, resetMs: Date.now() + windowMs };
+    }
+    throw new Error("Rate limit backend unavailable");
+  }
+}

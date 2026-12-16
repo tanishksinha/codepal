@@ -144,20 +144,69 @@ Configure any subset of the four channels you want active in `/settings`. Channe
 3. Add `GITHUB_TOKEN` to `.env.local` and Vercel Environment Variables.
 4. To include private-repo contribution counts, enable **Include private contributions on my profile** in your GitHub profile settings.
 
-### 2.8 Vercel Project (Hosting)
+### 2.8 Vercel Project & Environment Variables Checklist
 
-1. Import the GitHub repository into [vercel.com](https://vercel.com) on the Hobby plan.
+1. Import the GitHub repository into [vercel.com](https://vercel.com) on the Hobby plan (already provisioned for this repository as Vercel project `codepal-zikj`).
 2. Verify **Settings → Build and Deployment → Node.js Version** is set to `26.x`.
-3. Add environment variables in **Settings → Environment Variables**:
-   - `NEXT_PUBLIC_SITE_URL` (`https://<your-vercel-domain>`)
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - `SUPABASE_SECRET_KEY`
-   - `UPSTASH_REDIS_REST_URL`
-   - `UPSTASH_REDIS_REST_TOKEN`
-   - `CRON_SECRET` (generate 32+ random characters, e.g. `openssl rand -hex 32`)
-   - `NOTIFICATIONS_ENCRYPTION_KEY` (and optional channel keys from Section 2.6)
-   - `GITHUB_TOKEN` (from Section 2.7, optional until configured)
+3. Configure environment variables in **Settings → Environment Variables** using the complete checklist below (keep `.env.local` in sync for local dev; never commit `.env` files):
+
+| Variable                                | Required?                  | Scope           | Phase | Where to get it / notes                                                                                                         |
+| --------------------------------------- | -------------------------- | --------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                  | Required                   | Public + Server | 0     | Production origin without trailing slash (e.g. `https://<your-vercel-domain>`), `http://localhost:3000` locally                 |
+| `NEXT_PUBLIC_SUPABASE_URL`              | Required                   | Public + Server | 0     | Supabase Dashboard → Project Settings → API Keys → Project URL                                                                  |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`  | Required                   | Public + Server | 0     | Supabase Dashboard → API Keys → Publishable key (`sb_publishable_...`)                                                          |
+| `SUPABASE_SECRET_KEY`                   | Required                   | Server-only     | 1     | Supabase Dashboard → API Keys → Secret key (`sb_secret_...`); never expose to browser                                           |
+| `UPSTASH_REDIS_REST_URL`                | Required                   | Server-only     | 0     | Upstash Console → Redis DB → REST URL (or `http://127.0.0.1:8079` with local Docker)                                            |
+| `UPSTASH_REDIS_REST_TOKEN`              | Required                   | Server-only     | 0     | Upstash Console → Redis DB → REST Token                                                                                         |
+| `CRON_SECRET`                           | Required                   | Server-only     | 1     | Generate 32+ random chars (`openssl rand -hex 32`); store the same value in Supabase Vault (`cockpit_cron_secret`)              |
+| `NOTIFICATIONS_ENCRYPTION_KEY`          | Required for reminders     | Server-only     | 3     | 32-byte base64 AES-256-GCM key (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`) — back up safely |
+| `NOTIFICATIONS_ENCRYPTION_KEY_PREVIOUS` | Optional (rotation)        | Server-only     | 3     | Previous 32-byte base64 key during zero-downtime key rotation (see §2.5)                                                        |
+| `TELEGRAM_BOT_TOKEN`                    | Optional (Telegram)        | Server-only     | 3     | `@BotFather` `/newbot` token                                                                                                    |
+| `TELEGRAM_BOT_USERNAME`                 | Optional (Telegram)        | Server-only     | 3     | Bot handle without `@` (used to build deep-link `t.me/<bot>?start=...`)                                                         |
+| `TELEGRAM_WEBHOOK_SECRET`               | Optional (Telegram)        | Server-only     | 3     | Random 16–256 char secret (`[A-Za-z0-9_-]`), registered via `pnpm telegram:webhook`                                             |
+| `RESEND_API_KEY`                        | Optional (Email)           | Server-only     | 3     | Resend Dashboard → API Keys (Sending access)                                                                                    |
+| `EMAIL_FROM`                            | Optional (Email)           | Server-only     | 3     | Sender header (e.g. `Cockpit <onboarding@resend.dev>` or verified domain)                                                       |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`          | Optional (Web Push)        | Public + Server | 3     | Generated via `pnpm vapid:generate`                                                                                             |
+| `VAPID_PRIVATE_KEY`                     | Optional (Web Push)        | Server-only     | 3     | Generated via `pnpm vapid:generate`                                                                                             |
+| `VAPID_SUBJECT`                         | Optional (Web Push)        | Server-only     | 3     | `mailto:you@example.com` or `https://<your-domain>`                                                                             |
+| `FEATURE_OPPORTUNITIES_DEVPOST`         | Optional (default `false`) | Server-only     | 4     | Set to `true` to enable optional Devpost discovery sync                                                                         |
+| `GITHUB_TOKEN`                          | Optional (GitHub heatmap)  | Server-only     | 5     | GitHub Fine-grained PAT (Public repositories read-only; no extra scopes) — see §2.7                                             |
+| `SUPABASE_AUTH_GITHUB_CLIENT_ID`        | Local Supabase only        | Local CLI       | 0     | Local GitHub OAuth App Client ID (hosted projects configure in Supabase Dashboard)                                              |
+| `SUPABASE_AUTH_GITHUB_SECRET`           | Local Supabase only        | Local CLI       | 0     | Local GitHub OAuth App Client Secret                                                                                            |
+| `SUPABASE_AUTH_GOOGLE_CLIENT_ID`        | Local Supabase only        | Local CLI       | 0     | Google Cloud OAuth Client ID (hosted projects configure in Supabase Dashboard)                                                  |
+| `SUPABASE_AUTH_GOOGLE_SECRET`           | Local Supabase only        | Local CLI       | 0     | Google Cloud OAuth Client Secret                                                                                                |
+
+> [!NOTE]
+> Local/test fixture override variables (`CODEFORCES_API_BASE`, `TELEGRAM_API_BASE`, `DISCORD_WEBHOOK_ALLOW_ORIGIN`, `RESEND_API_BASE`, `WEBPUSH_ALLOW_LOCAL_ENDPOINT`, `CTFTIME_API_BASE`, `DEVPOST_API_BASE`, `UNFURL_ALLOW_ORIGIN`, `GITHUB_API_BASE`) must **never** be set on Vercel — `parseServerEnv` explicitly rejects production overrides at startup.
+
+| Variable                                | Required?                  | Scope           | Phase | Where to get it / notes                                                                                                         |
+| --------------------------------------- | -------------------------- | --------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                  | Required                   | Public + Server | 0     | Production origin without trailing slash (e.g. `https://<your-vercel-domain>`), `http://localhost:3000` locally                 |
+| `NEXT_PUBLIC_SUPABASE_URL`              | Required                   | Public + Server | 0     | Supabase Dashboard → Project Settings → API Keys → Project URL                                                                  |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`  | Required                   | Public + Server | 0     | Supabase Dashboard → API Keys → Publishable key (`sb_publishable_...`)                                                          |
+| `SUPABASE_SECRET_KEY`                   | Required                   | Server-only     | 1     | Supabase Dashboard → API Keys → Secret key (`sb_secret_...`); never expose to browser                                           |
+| `UPSTASH_REDIS_REST_URL`                | Required                   | Server-only     | 0     | Upstash Console → Redis DB → REST URL (or `http://127.0.0.1:8079` with local Docker)                                            |
+| `UPSTASH_REDIS_REST_TOKEN`              | Required                   | Server-only     | 0     | Upstash Console → Redis DB → REST Token                                                                                         |
+| `CRON_SECRET`                           | Required                   | Server-only     | 1     | Generate 32+ random chars (`openssl rand -hex 32`); store the same value in Supabase Vault (`cockpit_cron_secret`)              |
+| `NOTIFICATIONS_ENCRYPTION_KEY`          | Required for reminders     | Server-only     | 3     | 32-byte base64 AES-256-GCM key (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`) — back up safely |
+| `NOTIFICATIONS_ENCRYPTION_KEY_PREVIOUS` | Optional (rotation)        | Server-only     | 3     | Previous 32-byte base64 key during zero-downtime key rotation (see §2.5)                                                        |
+| `TELEGRAM_BOT_TOKEN`                    | Optional (Telegram)        | Server-only     | 3     | `@BotFather` `/newbot` token                                                                                                    |
+| `TELEGRAM_BOT_USERNAME`                 | Optional (Telegram)        | Server-only     | 3     | Bot handle without `@` (used to build deep-link `t.me/<bot>?start=...`)                                                         |
+| `TELEGRAM_WEBHOOK_SECRET`               | Optional (Telegram)        | Server-only     | 3     | Random 16–256 char secret (`[A-Za-z0-9_-]`), registered via `pnpm telegram:webhook`                                             |
+| `RESEND_API_KEY`                        | Optional (Email)           | Server-only     | 3     | Resend Dashboard → API Keys (Sending access)                                                                                    |
+| `EMAIL_FROM`                            | Optional (Email)           | Server-only     | 3     | Sender header (e.g. `Cockpit <onboarding@resend.dev>` or verified domain)                                                       |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`          | Optional (Web Push)        | Public + Server | 3     | Generated via `pnpm vapid:generate`                                                                                             |
+| `VAPID_PRIVATE_KEY`                     | Optional (Web Push)        | Server-only     | 3     | Generated via `pnpm vapid:generate`                                                                                             |
+| `VAPID_SUBJECT`                         | Optional (Web Push)        | Server-only     | 3     | `mailto:you@example.com` or `https://<your-domain>`                                                                             |
+| `FEATURE_OPPORTUNITIES_DEVPOST`         | Optional (default `false`) | Server-only     | 4     | Set to `true` to enable optional Devpost discovery sync                                                                         |
+| `GITHUB_TOKEN`                          | Optional (GitHub heatmap)  | Server-only     | 5     | GitHub Fine-grained PAT (Public repositories read-only; no extra scopes) — see §2.7                                             |
+| `SUPABASE_AUTH_GITHUB_CLIENT_ID`        | Local Supabase only        | Local CLI       | 0     | Local GitHub OAuth App Client ID (hosted projects configure in Supabase Dashboard)                                              |
+| `SUPABASE_AUTH_GITHUB_SECRET`           | Local Supabase only        | Local CLI       | 0     | Local GitHub OAuth App Client Secret                                                                                            |
+| `SUPABASE_AUTH_GOOGLE_CLIENT_ID`        | Local Supabase only        | Local CLI       | 0     | Google Cloud OAuth Client ID (hosted projects configure in Supabase Dashboard)                                                  |
+| `SUPABASE_AUTH_GOOGLE_SECRET`           | Local Supabase only        | Local CLI       | 0     | Google Cloud OAuth Client Secret                                                                                                |
+
+> [!NOTE]
+> Local/test fixture override variables (`CODEFORCES_API_BASE`, `TELEGRAM_API_BASE`, `DISCORD_WEBHOOK_ALLOW_ORIGIN`, `RESEND_API_BASE`, `WEBPUSH_ALLOW_LOCAL_ENDPOINT`, `CTFTIME_API_BASE`, `DEVPOST_API_BASE`, `UNFURL_ALLOW_ORIGIN`, `GITHUB_API_BASE`) must **never** be set on Vercel — `parseServerEnv` explicitly rejects production overrides at startup.
 
 ### 2.9 Scheduled Jobs (`pg_cron` preferred, GitHub Actions fallback)
 
@@ -243,9 +292,10 @@ pnpm format:check       # Prettier check (no Docker required)
 pnpm test               # Unit & component tests (no Docker required)
 pnpm build              # Production Next.js build (no Docker required)
 pnpm check:budget       # Fail if /today initial JS exceeds 200 KB gzipped
+pnpm check:lighthouse   # Non-blocking warm-cache Lighthouse check on /today (requires local Supabase + Redis)
 pnpm test:e2e           # Phase 0 Playwright E2E + axe suite (no Docker required)
-pnpm test:e2e:cf        # Phase 1–4 Playwright E2E + axe suites (requires local Supabase + Redis)
-pnpm test:integration   # RLS, SKIP LOCKED & Redis Lua integration tests (requires Docker)
+pnpm test:e2e:cf        # Phase 1–5 Playwright E2E + 6-breakpoint axe suites (requires local Supabase + Redis)
+pnpm test:integration   # RLS, cascade delete, SKIP LOCKED & Redis Lua tests (requires Docker)
 pnpm db:seed            # Re-seed cses_problems from supabase/seed/cses_problems.json
 pnpm vapid:generate     # Generate Web Push VAPID keypair
 pnpm telegram:webhook   # Register Telegram bot webhook with secret header

@@ -222,3 +222,25 @@ This log records engineering and product decisions made where the spec left room
 
 - **Context:** Local Playwright E2E runs against `next start` (`NODE_ENV=production`) with a local GraphQL fixture server, while Vercel preview/production deployments must never allow overriding the GitHub API origin.
 - **Decision:** Reject `GITHUB_API_BASE` in `parseServerEnv` whenever `VERCEL_ENV` is set (`tests/unit/env.test.ts`). When `GITHUB_TOKEN` is unset or GitHub GraphQL fails, `syncGithubActivityForUser` records a per-source `sync_state` error (`github_not_configured` / `github_unavailable`) and displays a non-blocking banner on `/activity` and `gh unavailable` in `/today`'s status line without blocking Codeforces sync.
+
+---
+
+## D-039: User Data Export Redaction & Static Migration Coverage Guard (Phase 5b)
+
+- **Context:** SPEC §8.8 requires exporting all user data as JSON from Settings and the Command Palette without exposing third-party credentials or revocable bearer tokens in downloaded files.
+- **Decision:** `GET /api/export` runs via the authenticated RLS-enforced Supabase client, pages large tables (`cf_submissions`, `activity_events`) in 1,000-row chunks, and returns `Content-Disposition: attachment; filename="cockpit-export-YYYY-MM-DD.json"` with `Cache-Control: private, no-store`. `notification_channels` selects only `PUBLIC_CHANNEL_COLUMNS` (masked `hint`, never encrypted `config` ciphertext) and `ics_tokens` selects only `rotated_at, created_at, updated_at` (omitting `token`). `tests/unit/account/export.test.ts` parses every migration in `supabase/migrations/` and fails if any new `public` table is added without being classified in `EXPORTED_USER_TABLES` or `SHARED_CACHE_TABLES`, and statically asserts `src/lib/db/export.ts` never selects `ics_tokens.token` or `notification_channels.config`.
+
+## D-040: Rate-Limited Account Deletion & Full Cascade Verification (Phase 5b)
+
+- **Context:** SPEC §8.8 & §14 require permanent account and data deletion from Settings, protected against abuse and accidental triggers.
+- **Decision:** `deleteMyAccount` (`src/app/actions/account.ts`) enforces strict Zod confirmation (`confirmation === "DELETE"`), applies tight sliding-window rate limits per IP and per user (`checkTightRateLimit` — 5 attempts / 15 min), deletes the auth identity via `supabaseAdmin.auth.admin.deleteUser(userId)` (relying on `ON DELETE CASCADE` across all 18 per-user tables), clears user-scoped Redis cooldown/rate-limit keys, and signs the session out. `tests/integration/account-delete.test.ts` seeds all 18 per-user tables and verifies zero rows remain across every table after deletion.
+
+## D-041: Non-Blocking Warm-Cache Lighthouse Script (Phase 5b)
+
+- **Context:** SPEC §14 sets a target of Lighthouse Performance `>= 95` on `/today` with a warm cache and LCP `< 1.5 s`, while full headless Lighthouse runs can be noisy on shared CI runners.
+- **Decision:** Keep Lighthouse verification as a standalone, non-blocking script (`pnpm check:lighthouse` → `scripts/lighthouse-today.mjs`, not wired into `.github/workflows/ci.yml`). The script spawns a clean Chromium instance with an OS-assigned DevTools port (`--remote-debugging-port=0` to avoid Windows Hyper-V excluded port ranges), plants a temporary test-user session cookie over CDP, warms `/today`, disconnects Playwright, and runs Lighthouse with `disableStorageReset: true` on the desktop preset. Verified on local production build: **Performance 100/100**, **Accessibility 100/100**, **LCP 345 ms**, **CLS 0.0001**, **TBT 0 ms**, with `/today` initial JS at **188.13 KB gzipped** (`pnpm check:budget`).
+
+## D-042: Minimal PWA Manifest & Generated Tokyo Night Icons (Phase 5b)
+
+- **Context:** SPEC §8.7 (iOS Web Push requires Add to Home Screen) and Phase 5 call for a minimal PWA manifest without service-worker offline caching bloat.
+- **Decision:** Keep `src/app/manifest.ts` lightweight (`display: "standalone"`, `start_url: "/today"`) and serve self-contained Tokyo Night `>_` PNG icons in `public/icons/` (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`), deterministically generated via `scripts/generate-pwa-icons.mjs` using Node's built-in `zlib`, and declared in both `manifest.ts` and `src/app/layout.tsx`.
